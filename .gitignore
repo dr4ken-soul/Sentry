@@ -15,3 +15,5 @@ coverage/
 .data/
 .vercel/
 *.tsbuildinfo
+.vercel
+.env*
