@@ -1,9 +1,16 @@
 import { betterAuth } from "better-auth";
 import { DatabaseSync } from "node:sqlite";
 import { mkdirSync } from "node:fs";
+import { dirname } from "node:path";
 
-mkdirSync(".data", { recursive: true });
-const database = new DatabaseSync(process.env.AUTH_DATABASE_PATH ?? ".data/sentry.sqlite");
+export function resolveAuthDatabasePath(env: Record<string, string | undefined> = process.env): string {
+  if (env.AUTH_DATABASE_PATH) return env.AUTH_DATABASE_PATH;
+  return env.NODE_ENV === "production" ? "/tmp/sentry/sentry.sqlite" : ".data/sentry.sqlite";
+}
+
+const databasePath = resolveAuthDatabasePath();
+mkdirSync(dirname(databasePath), { recursive: true });
+const database = new DatabaseSync(databasePath);
 database.exec("PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON;");
 
 const google = process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET ? {
