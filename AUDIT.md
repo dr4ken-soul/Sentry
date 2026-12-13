@@ -1,6 +1,6 @@
 # Implementation audit
 
-Status: **PASS with external credential and permission gates**.
+Status: **PARTIAL — deployed public demo verified; account persistence and live integrations remain credential/permission blocked**.
 
 ## Implemented and verified
 
@@ -19,7 +19,7 @@ Status: **PASS with external credential and permission gates**.
 ## Verification
 
 - `npm install`: passed; npm reports 3 moderate dependency advisories for review.
-- `npm test`: PASS — 12 files, 27 tests.
+- `npm test`: PASS — 13 files, 30 tests.
 - `npm run typecheck`: PASS.
 - `npm run build`: PASS.
 - Local production server smoke test: all six primary UI routes and `/api/health` returned HTTP 200.
@@ -31,5 +31,15 @@ Status: **PASS with external credential and permission gates**.
 - Cloudflare D1 requires `DB`, `D1_DATABASE_ID`, and migration execution.
 - Centaur live mode requires an approved key, written permission/terms, and `CENTAUR_LIVE_ENABLED=true`.
 - CoinGecko importer requires written registry-use approval, a Pro key, and `COINGECKO_IMPORTER_ENABLED=true`.
-- Production auth requires `BETTER_AUTH_SECRET`; agent credential issuance requires `AGENT_CREDENTIAL_PEPPER`.
+- Production auth requires `BETTER_AUTH_SECRET`; agent credential issuance requires `AGENT_CREDENTIAL_PEPPER`. Vercel SQLite in `/tmp` is scratch-only and is not durable across function instances.
 - Production privacy publication requires the operator legal name, address, and privacy contact.
+
+## Production deployment correction (2026-12-13)
+
+- FIXED: Vercel project framework changed from `Other` to `React Router`; the first deployment had built a static artifact and correctly produced 404s.
+- FIXED: production auth storage now uses writable `/tmp/sentry/sentry.sqlite` instead of creating `.data/` on Vercel's read-only filesystem; a regression test covers path selection.
+- FIXED: Deployment Protection was disabled for public access.
+- PASS: production deployment `dpl_H3RENx2Fg4H4M6LeYjE9XB5UMQrV` is READY with the React Router SSR function and route functions.
+- PASS: external fetches verified `/`, `/check`, `/runs`, `/policies`, `/sources`, `/integrate`, and `/api/health` return rendered Sentry content.
+- BLOCKED: durable account/policy/run/agent persistence on Vercel requires a hosted database and acceptance of the marketplace provider terms; no durable account behavior is claimed.
+- BLOCKED: Google OAuth requires the user's Google OAuth credentials and production callback registration.
