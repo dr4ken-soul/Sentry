@@ -1,0 +1,2 @@
+import type { Route } from "./+types/api.health";
+export async function loader(_:Route.LoaderArgs){return Response.json({status:"ok",configured:{betterAuth:Boolean(process.env.BETTER_AUTH_SECRET),google:Boolean(process.env.GOOGLE_CLIENT_ID&&process.env.GOOGLE_CLIENT_SECRET),centaur:Boolean(process.env.CENTAUR_API_KEY),coingecko:Boolean(process.env.COINGECKO_API_KEY),database:Boolean(process.env.DB)}});}

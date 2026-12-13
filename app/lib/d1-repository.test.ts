@@ -1,0 +1,2 @@
+import { describe,expect,it } from "vitest";import { D1Repository } from "./persistence";
+describe("D1 repository boundary",()=>{it("uses owner predicates for run reads",async()=>{const calls:string[]=[];const db={prepare(q:string){return{bind(...v:unknown[]){calls.push(q);return{first:async<T>()=>({id:"r",owner_id:"a",created_at:"now",result:"{}"} as T),all:async()=>({results:[]}),run:async()=>({success:true})};}}}};const repo=new D1Repository(db);await repo.getRun("a","r");expect(calls[0]).toContain("owner_id=?");expect(calls[0]).toContain("id=?");});});

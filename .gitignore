@@ -1,0 +1,17 @@
+node_modules/
+build/
+.react-router/
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*token*
+credentials*
+.DS_Store
+coverage/
+
+# Local Better Auth fallback database
+.data/
+.vercel/
+*.tsbuildinfo

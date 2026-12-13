@@ -1,0 +1,7 @@
+import { type RouteConfig, index, route, layout } from "@react-router/dev/routes";
+export default [
+  layout("routes/shell.tsx", [
+    index("routes/home.tsx"), route("check","routes/check.tsx"), route("runs","routes/runs.tsx"), route("policies","routes/policies.tsx"), route("sources","routes/sources.tsx"), route("integrate","routes/integrate.tsx"), route("privacy","routes/privacy.tsx"), route("terms","routes/terms.tsx")
+  ]),
+  route("api/checks/sample","routes/api.checks.sample.ts"), route("api/checks/live","routes/api.checks.live.ts"), route("api/v1/evaluate","routes/api.v1.evaluate.ts"), route("api/health","routes/api.health.ts"), route("api/runs","routes/api.runs.ts"), route("api/runs/:id","routes/api.runs.$id.ts"), route("api/policies","routes/api.policies.ts"), route("api/policies/:id","routes/api.policies.$id.ts"), route("api/agents","routes/api.agents.ts"), route("auth/*","routes/auth.$.tsx")
+] satisfies RouteConfig;
