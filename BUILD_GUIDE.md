@@ -181,6 +181,8 @@ The application ships with every integration implemented. Each integration activ
 | `COINGECKO_API_KEY` | CoinGecko API key | `https://www.coingecko.com/en/developers/dashboard` |
 | `COINGECKO_IMPORTER_ENABLED` | Enables the pair-candidate importer (`true`) | Set after a paid CoinGecko plan is active |
 | `COINGECKO_TERMS_ACCEPTED` | Records acceptance of CoinGecko's commercial terms (`true`) | Set after the operator has accepted the terms at `https://www.coingecko.com/en/api_terms` |
+| `COINGECKO_APPROVED_EXCHANGES` | Comma-separated CoinGecko exchange ids the operator approves for candidate discovery, e.g. `binance,kraken,coinbase` | The operator's own approved venue list. An empty value means the importer never calls the provider |
+| `COINGECKO_PRO` | Set to `true` when the key is a paid Pro key, which selects the Pro API root | Set from the CoinGecko plan in the dashboard |
 | `AGENT_CREDENTIAL_PEPPER` | Pepper used to hash agent credentials | Generate locally, e.g. `openssl rand -base64 48` |
 | `AUTH_DATABASE_PATH` | Local SQLite path used only when `DATABASE_URL` is absent | Any writable path; defaults to `.data/sentry.sqlite` locally |
 | `AI_PROVIDER` / `AI_API_KEY` | Optional non-authoritative explanation provider | The provider's console; the app stays fully functional without it |

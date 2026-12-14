@@ -24,7 +24,7 @@ Status: **PARTIAL — audited implementation fixes pass all local gates; live cr
 - Google OAuth now resolves end to end: Better Auth is mounted at `basePath=/auth`, matching the `auth/*` route, so the session endpoints and the OAuth callback no longer 404. Social sign-in is a POST to `/auth/sign-in/social` with the provider in the body, so the previous GET link was replaced by a real sign-in control that navigates to the provider authorize URL. Verified against a live local server with a stub Google client: the response contains an `accounts.google.com` authorize URL whose redirect URI is `<origin>/auth/callback/google`.
 - The Centaur adapter implements the verified v2 contract (`x-api-key`, documented envelopes, cursor pagination, typed failure states) instead of the previously invented `/v1/evidence` endpoint. Evidence is read from trade events and hydrated through source messages for attribution; raw source text is never persisted.
 - Durable persistence is wired: managed Postgres (Neon via the Vercel Marketplace) via `DATABASE_URL`, with an owner-scoped repository, idempotent migrations, transactional account deletion, and Better Auth backed by the same database.
-- The CoinGecko pair-candidate importer is complete: documented auth headers and base URLs, every documented error code classified, transient-only retry, `order=base_target` pagination under a page cap, a projection that discards price/volume/logo/raw payload, 24-hour candidate expiry, and an authenticated review route.
+- The CoinGecko pair-candidate importer is complete: documented auth headers and base URLs, every documented error code classified, transient-only retry, `order=base_target` pagination under a page cap, a projection that discards price/volume/logo/raw payload, 24-hour candidate expiry, and an authenticated review route. It reads only the exchanges named in `COINGECKO_APPROVED_EXCHANGES` — an empty allowlist means the provider is never called — and it reads every page of each approved exchange. Candidates are stored through the repository, so approvals persist in Postgres and are removed when the account is deleted.
 - Anonymous assessments now populate a session-only run ledger that `/runs` lists and can delete without a server call.
 - The policy screen collects every enabled rule value, lists the configured values in the Rule Sheet, and can load an existing policy for editing, saving a new version.
 - The Integrate non-executing test now runs end to end against a selected owned policy and reports the verdict and per-check outcomes.
@@ -34,7 +34,7 @@ Status: **PARTIAL — audited implementation fixes pass all local gates; live cr
 
 ## Verification
 
-- `npm test`: PASS — 38 files, 126 tests.
+- `npm test`: PASS — 40 files, 142 tests.
 - `npm run typecheck`: PASS.
 - `npm run build`: PASS (Vercel React Router client and SSR artifacts).
 - `npm run lint`: PASS (`eslint . --max-warnings=0`).

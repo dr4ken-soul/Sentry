@@ -33,7 +33,9 @@ Status: **PARTIAL** — implementation fixes pass local gates and the public pro
 | Google sign-in starts the OAuth flow | PASS | `app/components/GoogleSignIn.tsx`; Better Auth social sign-in is a POST to `/auth/sign-in/social` with `provider` and `callbackURL` in the body, and the returned authorize URL points at `accounts.google.com` with redirect URI `<origin>/auth/callback/google`. Verified with a stub Google client against a live local server |
 | Centaur v2 feed contract implemented | PASS locally | `app/lib/centaur-client.ts`, `app/lib/centaur.ts`; x-api-key auth, cursor pagination, typed failure states |
 | Durable Postgres persistence wired | PASS locally (needs `DATABASE_URL`) | `app/lib/postgres-repository.ts`, `app/lib/migrations.ts`, `app/lib/database-url.ts`, `app/lib/auth-postgres.server.ts` |
-| CoinGecko pair-candidate importer | PASS locally (needs key + terms flag) | `app/lib/coingecko-client.ts`, `app/lib/pair-registry.ts`, `app/routes/api.pair-candidates.ts` |
+| CoinGecko pair-candidate importer | PASS locally (needs key + terms flag) | `app/lib/coingecko-client.ts`, `app/lib/pair-registry.ts`, `app/lib/pair-importer.ts`, `app/routes/api.pair-candidates.ts` |
+| Importer reads only approved exchanges, every page | PASS | `app/lib/pair-importer.test.ts`; explicit `COINGECKO_APPROVED_EXCHANGES` allowlist, empty list means no provider call, cursor-free page loop with a 50-page cap |
+| Importer candidates persist durably and are owner-scoped | PASS | `app/lib/pair-candidate-storage.test.ts`; `repository.upsertPairCandidate` / `listPairCandidates` / `reviewPairCandidate` / `prunePairCandidates` in both the in-memory and Postgres repositories, and account deletion removes them |
 | Anonymous session run ledger | PASS | `app/lib/session-runs.ts`; appended on each completed check, listed and deletable in `/runs` |
 | Policy edit + Rule Sheet values | PASS | `app/routes/policies.tsx`; `PUT /api/policies/:id` wired, version increments |
 | Integrate non-executing test executable | PASS | `app/routes/integrate.tsx`; sends `mode=agent`, credential and a selected owned policy |

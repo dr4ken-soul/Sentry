@@ -1,5 +1,6 @@
 import type { EvaluationResult, Policy, TradeIntent } from "./types";
 import { verifyCredential } from "./credentials";
+import type { PairCandidate, PairCandidateStatus } from "./pair-registry";
 import { resolveDatabaseConfig } from "./database-url";
 import { PostgresRepository } from "./postgres-repository";
 
@@ -7,11 +8,13 @@ export interface StoredRun { id: string; ownerId: string; createdAt: string; res
 export interface StoredPolicy { id: string; ownerId: string; createdAt: string; updatedAt: string; policy: Policy; }
 export interface StoredAgent { id: string; ownerId: string; label: string; createdAt: string; revokedAt?: string; credentialHash?: string; }
 export interface RunMetadata { intent?: TradeIntent; policyVersion?: number; fallbackApplied?: string; }
+export interface StoredPairCandidate extends PairCandidate { ownerId: string; reviewedAt?: string; }
 
 export class InMemoryRepository {
   private runs = new Map<string, StoredRun>();
   private policies = new Map<string, StoredPolicy>();
   private agents = new Map<string, StoredAgent>();
+  private pairCandidates = new Map<string, StoredPairCandidate>();
 
   async createRun(ownerId: string, result: EvaluationResult, metadata: RunMetadata = {}): Promise<StoredRun> {
     const record = { id: crypto.randomUUID(), ownerId, createdAt: new Date().toISOString(), result, ...metadata };
@@ -36,8 +39,41 @@ export class InMemoryRepository {
   async findAgentByCredential(ownerId: string, hash: string) { return [...this.agents.values()].find(a => a.ownerId === ownerId && !a.revokedAt && a.credentialHash === hash) ?? null; }
   async findOwnerByCredential(raw: string, pepper: string) { for (const agent of this.agents.values()) { if (!agent.credentialHash || agent.revokedAt) continue; if (await verifyCredential(raw, pepper, agent.credentialHash)) return { ownerId: agent.ownerId, agentId: agent.id }; } return null; }
   async findCredentialHash(raw: string, pepper: string) { for (const agent of this.agents.values()) { if (!agent.credentialHash || agent.revokedAt) continue; if (await verifyCredential(raw, pepper, agent.credentialHash)) return agent.credentialHash; } return null; }
-  async deleteAccount(ownerId: string) { const owned = (rows: Map<string, {ownerId:string}>) => { for (const [id,row] of rows) if (row.ownerId === ownerId) rows.delete(id); }; owned(this.runs); owned(this.policies); owned(this.agents); return true; }
+  async deleteAccount(ownerId: string) { const owned = (rows: Map<string, {ownerId:string}>) => { for (const [id,row] of rows) if (row.ownerId === ownerId) rows.delete(id); }; owned(this.runs); owned(this.policies); owned(this.agents); owned(this.pairCandidates); return true; }
+  private pairKey(ownerId: string, symbol: string, exchangeId: string): string { return `${ownerId}::${symbol}::${exchangeId}`; }
+
+  /** Stores a reviewed-or-pending pair candidate for one reviewer. */
+  async upsertPairCandidate(ownerId: string, candidate: PairCandidate): Promise<void> {
+    const key = this.pairKey(ownerId, candidate.symbol, candidate.exchangeId);
+    const existing = this.pairCandidates.get(key);
+    this.pairCandidates.set(key, { ...existing, ...candidate, ownerId });
+  }
+
+  /** Lists one reviewer's candidates with the requested status. */
+  async listPairCandidates(ownerId: string, status?: PairCandidateStatus): Promise<StoredPairCandidate[]> {
+    return [...this.pairCandidates.values()].filter(candidate => candidate.ownerId === ownerId && (!status || candidate.status === status));
+  }
+
+  /** Moves a candidate to approved or rejected and stamps the review time. */
+  async reviewPairCandidate(ownerId: string, symbol: string, exchangeId: string, status: "approved" | "rejected"): Promise<boolean> {
+    const key = this.pairKey(ownerId, symbol, exchangeId);
+    const candidate = this.pairCandidates.get(key);
+    if (!candidate) return false;
+    this.pairCandidates.set(key, { ...candidate, status, reviewedAt: new Date().toISOString() });
+    return true;
+  }
+
+  /** Removes candidates older than the retention window. */
+  async prunePairCandidates(ownerId: string, ttlMs: number): Promise<number> {
+    const cutoff = Date.now() - ttlMs;
+    let removed = 0;
+    for (const [key, candidate] of [...this.pairCandidates.entries()]) {
+      if (candidate.ownerId !== ownerId) continue;
+      if (Date.parse(candidate.fetchedAt) < cutoff) { this.pairCandidates.delete(key); removed += 1; }
+    }
+    return removed;
 }
+  }
 
 const globalRepo = globalThis as unknown as { __sentryRepository?: InMemoryRepository; __sentryRepositoryOverride?: Repository };
 export type Repository = InMemoryRepository | PostgresRepository;

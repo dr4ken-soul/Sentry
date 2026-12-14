@@ -290,7 +290,7 @@ Sentry uses CoinGecko **only** to discover candidate crypto pairs for a curated 
 
 **No global endpoint returns every spot CEX pair in one request.** The importer therefore reads Sentry's own approved exchange allowlist and calls `GET /exchanges/{id}/tickers` per approved exchange with `order=base_target`, paginating until a short page is returned, with a hard page cap.
 
-**Implementation gates.** The importer runs only when `COINGECKO_IMPORTER_ENABLED=true`, a `COINGECKO_API_KEY` is present, **and** `COINGECKO_TERMS_ACCEPTED=true` records that the operator accepted CoinGecko's commercial terms. If any of these is missing, the route answers `409` with the specific missing requirement and never calls the provider. Candidate records expire 24 hours after fetch so they are refreshed or dropped inside the approved window.
+**Implementation gates.** The importer runs only when `COINGECKO_IMPORTER_ENABLED=true`, a `COINGECKO_API_KEY` is present, **and** `COINGECKO_TERMS_ACCEPTED=true` records that the operator accepted CoinGecko's commercial terms. If any of these is missing, the route answers `409` with the specific missing requirement and never calls the provider. It additionally reads only the exchange ids listed in `COINGECKO_APPROVED_EXCHANGES`; an empty allowlist means the provider is never called, because CoinGecko publishes hundreds of exchanges and only operator-approved venues may contribute candidates. Each approved exchange is read across every page under a 50-page cap. Candidate records are stored through the repository so approvals persist in the durable database, are owner-scoped, expire 24 hours after fetch, and are removed when the reviewing account is deleted.
 
 ### 5.3b Durable production persistence (decided 2026-12-14)
 

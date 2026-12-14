@@ -1,6 +1,7 @@
 import { Pool } from "pg";
 import type { EvaluationResult, Policy, TradeIntent } from "./types";
 import { verifyCredential } from "./credentials";
+import type { PairCandidate, PairCandidateStatus } from "./pair-registry";
 import { postgresMigrations } from "./migrations";
 export { resolveAuthDatabaseTarget } from "./database-url";
 
@@ -61,8 +62,54 @@ export class PostgresRepository {
   async findAgentByCredential(ownerId: string, hash: string) { const result = await this.getPool().query("SELECT id, owner_id, label, created_at, revoked_at, credential_hash FROM agents WHERE owner_id = $1 AND credential_hash = $2 AND revoked_at IS NULL", [ownerId, hash]); const row = result.rows[0]; return row ? { id: rowString(row, "id"), ownerId: rowString(row, "owner_id"), label: rowString(row, "label"), createdAt: rowString(row, "created_at"), credentialHash: hash } : null; }
   async findOwnerByCredential(raw: string, pepper: string) { const result = await this.getPool().query("SELECT id, owner_id, credential_hash FROM agents WHERE credential_hash IS NOT NULL AND revoked_at IS NULL"); for (const row of result.rows) { const hash = rowString(row, "credential_hash"); if (await verifyCredential(raw, pepper, hash)) return { ownerId: rowString(row, "owner_id"), agentId: rowString(row, "id") }; } return null; }
   async findCredentialHash(raw: string, pepper: string) { const found = await this.findOwnerByCredential(raw, pepper); if (!found) return null; const result = await this.getPool().query("SELECT credential_hash FROM agents WHERE id = $1", [found.agentId]); return result.rows[0] ? rowString(result.rows[0], "credential_hash") : null; }
-  async deleteAccount(ownerId: string) { const client = await this.getPool().connect(); try { await client.query("BEGIN"); await client.query("DELETE FROM runs WHERE owner_id = $1", [ownerId]); await client.query("DELETE FROM policies WHERE owner_id = $1", [ownerId]); await client.query("DELETE FROM agents WHERE owner_id = $1", [ownerId]); await client.query("COMMIT"); return true; } catch (error) { await client.query("ROLLBACK"); throw error; } finally { client.release(); } }
+  async deleteAccount(ownerId: string) { const client = await this.getPool().connect(); try { await client.query("BEGIN"); await client.query("DELETE FROM runs WHERE owner_id = $1", [ownerId]); await client.query("DELETE FROM policies WHERE owner_id = $1", [ownerId]); await client.query("DELETE FROM agents WHERE owner_id = $1", [ownerId]); await client.query("DELETE FROM pair_candidate_imports WHERE owner_id = $1", [ownerId]); await client.query("COMMIT"); return true; } catch (error) { await client.query("ROLLBACK"); throw error; } finally { client.release(); } }
   async close() { if (this.pool) { const pool = this.pool as unknown as { end?: () => Promise<void> }; await pool.end?.(); this.pool = undefined; } }
+  /** Stores a reviewed-or-pending pair candidate for one reviewer. */
+  async upsertPairCandidate(ownerId: string, candidate: PairCandidate): Promise<void> {
+    await this.getPool().query(
+      `INSERT INTO pair_candidate_imports (symbol, exchange_id, observed_at, fetched_at, status, owner_id, reviewed_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)
+       ON CONFLICT (symbol, exchange_id, owner_id)
+       DO UPDATE SET observed_at = EXCLUDED.observed_at, fetched_at = EXCLUDED.fetched_at,
+                     status = EXCLUDED.status, reviewed_at = EXCLUDED.reviewed_at`,
+      [candidate.symbol, candidate.exchangeId, candidate.observedAt ?? null, candidate.fetchedAt, candidate.status, ownerId, null],
+    );
+  }
+
+  /** Lists one reviewer's candidates with the requested status. */
+  async listPairCandidates(ownerId: string, status?: PairCandidateStatus): Promise<Array<PairCandidate & { ownerId: string; reviewedAt?: string }>> {
+    const result = status
+      ? await this.getPool().query("SELECT symbol, exchange_id, observed_at, fetched_at, status, reviewed_at FROM pair_candidate_imports WHERE owner_id = $1 AND status = $2 ORDER BY fetched_at DESC", [ownerId, status])
+      : await this.getPool().query("SELECT symbol, exchange_id, observed_at, fetched_at, status, reviewed_at FROM pair_candidate_imports WHERE owner_id = $1 ORDER BY fetched_at DESC", [ownerId]);
+    return result.rows.map(row => ({
+      symbol: rowString(row, "symbol"),
+      exchangeId: rowString(row, "exchange_id"),
+      observedAt: row["observed_at"] ? String(row["observed_at"]) : undefined,
+      fetchedAt: rowString(row, "fetched_at"),
+      status: rowString(row, "status") as PairCandidateStatus,
+      source: "coingecko" as const,
+      ownerId,
+      reviewedAt: row["reviewed_at"] ? String(row["reviewed_at"]) : undefined,
+    }));
+  }
+
+  /** Moves a candidate to approved or rejected and stamps the review time. */
+  async reviewPairCandidate(ownerId: string, symbol: string, exchangeId: string, status: "approved" | "rejected"): Promise<boolean> {
+    const reviewedAt = new Date().toISOString();
+    const result = await this.getPool().query(
+      "UPDATE pair_candidate_imports SET status = $1, reviewed_at = $2 WHERE owner_id = $3 AND symbol = $4 AND exchange_id = $5",
+      [status, reviewedAt, ownerId, symbol, exchangeId],
+    );
+    return (result.rowCount ?? 0) > 0;
+  }
+
+  /** Removes candidates older than the retention window. */
+  async prunePairCandidates(ownerId: string, ttlMs: number): Promise<number> {
+    const cutoff = new Date(Date.now() - ttlMs).toISOString();
+    const result = await this.getPool().query("DELETE FROM pair_candidate_imports WHERE owner_id = $1 AND fetched_at < $2", [ownerId, cutoff]);
+    return result.rowCount ?? 0;
+  }
+
   private runFromRow(row: Record<string, unknown>): StoredRun { return { id: rowString(row, "id"), ownerId: rowString(row, "owner_id"), createdAt: rowString(row, "created_at"), result: rowJson<EvaluationResult>(row, "result"), intent: row.intent ? rowJson<TradeIntent>(row, "intent") : undefined, policyVersion: row.policy_version == null ? undefined : rowNumber(row, "policy_version"), fallbackApplied: row.fallback_applied == null ? undefined : rowString(row, "fallback_applied") }; }
   private policyFromRow(row: Record<string, unknown>): StoredPolicy { return { id: rowString(row, "id"), ownerId: rowString(row, "owner_id"), createdAt: rowString(row, "created_at"), updatedAt: rowString(row, "updated_at"), policy: rowJson<Policy>(row, "configuration") }; }
 }
