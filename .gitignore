@@ -22,3 +22,6 @@ coverage/
 core
 core.*
 *.core
+
+# local helper scripts
+scripts-run-local.sh
