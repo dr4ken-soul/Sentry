@@ -30,14 +30,14 @@ Status: **PARTIAL — audited implementation fixes pass all local gates; live cr
 - The Integrate non-executing test now runs end to end against a selected owned policy and reports the verdict and per-check outcomes.
 - All four core `.md` documents were updated with the verified Centaur, CoinGecko and persistence contracts and the implemented behaviour.
 - Durable persistence now targets **Supabase Postgres** (operator decision, 2026-12-14) rather than Neon. The connection resolver detects a Supabase host, caps the pool at one connection for the transaction pooler, disables server-side prepared statements for PgBouncer transaction mode, and always enables SSL. The migration runner uses the session-mode URL and refuses to run DDL through port 6543.
-- The Centaur page budget was raised from 5 to 25 cursor pages (25 of the documented 1000 hourly requests, up to 5000 events per read). A read that reaches the cap still reports the truthful `partial` state. Pagination is now resilient: a provider failure part-way through keeps the pages already collected and reports `partial`/`incomplete` instead of discarding the whole read, while denied, rate-limited and invalid-request failures still surface so a configuration problem is never hidden.
+- The Centaur page budget was raised from 5 to 25 cursor pages (25 of the documented 1000 hourly requests, up to 5000 events per read). A read that reaches the cap still reports the truthful `partial` state. Pagination is now resilient: a provider failure part-way through keeps the pages already collected and reports `partial`/`incomplete` instead of discarding the whole read, while denied, rate-limited and invalid-request failures still surface so a configuration problem is never hidden. Source-message hydration is batched (100 ids per request): a large feed produces thousands of opaque message ids, and a single comma-separated query would exceed the request-line limit and fail the whole read.
 - The Sources page now performs a real bounded server-side Centaur read and renders the truthful live state, observation time and attributed-reference count instead of static copy, so live-mode configuration is verifiable from the public UI. No source text and no provider credential are sent to the client.
 - Added authenticated `GET /api/evidence/:reference`, account deletion, run provenance, D1-compatible persistence changes, and a working ESLint configuration.
 - Added explicit behavior tests and `SPEC_AUDIT.md`.
 
 ## Verification
 
-- `npm test`: PASS — 43 files, 153 tests.
+- `npm test`: PASS — 44 files, 154 tests.
 - `npm run typecheck`: PASS.
 - `npm run build`: PASS (Vercel React Router client and SSR artifacts).
 - `npm run lint`: PASS (`eslint . --max-warnings=0`).
