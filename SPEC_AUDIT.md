@@ -29,6 +29,7 @@ Status: **PARTIAL** — implementation fixes pass local gates and the public pro
 | Working lint command | PASS | `eslint.config.js`, `npm run lint` |
 | D1-compatible repository and runtime-neutral boundaries | PASS | `app/lib/persistence.ts`, `app/lib/d1-repository.test.ts` |
 | Vercel React Router build remains working | PASS locally | `npm run build` |
+| `npm start` serves the built app with `.env` loaded | PASS | `scripts/start.mjs`, `scripts/start.test.ts`; verified boot on a fresh port |
 | Fresh-instance auth schema bootstrap (no SchemaMismatchError) | PASS locally + production | `app/lib/auth-schema.server.ts`, `app/lib/auth-schema.test.ts`; production `/api/policies`, `/api/runs`, `/api/evidence/:ref` return 401 |
 | Action-only API routes answer GET with 405 + Allow | PASS locally + production | `app/routes/api.method.test.ts`; production `/api/checks` returns 405 |
 | `/favicon.ico` resolves without a 404 | PASS | `public/favicon.ico` (byte-identical copy of the supplied favicon) |

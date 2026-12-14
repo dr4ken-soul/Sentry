@@ -20,12 +20,13 @@ Status: **PARTIAL — audited implementation fixes pass all local gates; live cr
 - A fresh serverless instance now bootstraps the Better Auth schema on boot (`app/lib/auth-schema.server.ts`), so account APIs return `401` instead of failing with `SchemaMismatchError` on a brand-new database.
 - Action-only API routes (`/api/checks`, `/api/checks/sample`, `/api/checks/live`, `/api/v1/evaluate`, `/api/account`) answer `GET` with `405` and an `Allow` header instead of a router failure.
 - `/favicon.ico` resolves using a byte-identical copy of the supplied favicon, removing the browser 404.
+- `npm start` now resolves the Vercel-preset nested server build, loads `.env` automatically, and serves the app without manual environment setup.
 - Added authenticated `GET /api/evidence/:reference`, account deletion, run provenance, D1-compatible persistence changes, and a working ESLint configuration.
 - Added explicit behavior tests and `SPEC_AUDIT.md`.
 
 ## Verification
 
-- `npm test`: PASS — 26 files, 66 tests.
+- `npm test`: PASS — 27 files, 71 tests.
 - `npm run typecheck`: PASS.
 - `npm run build`: PASS (Vercel React Router client and SSR artifacts).
 - `npm run lint`: PASS (`eslint . --max-warnings=0`).
