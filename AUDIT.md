@@ -29,12 +29,13 @@ Status: **PARTIAL — audited implementation fixes pass all local gates; live cr
 - The policy screen collects every enabled rule value, lists the configured values in the Rule Sheet, and can load an existing policy for editing, saving a new version.
 - The Integrate non-executing test now runs end to end against a selected owned policy and reports the verdict and per-check outcomes.
 - All four core `.md` documents were updated with the verified Centaur, CoinGecko and persistence contracts and the implemented behaviour.
+- The Sources page now performs a real bounded server-side Centaur read and renders the truthful live state, observation time and attributed-reference count instead of static copy, so live-mode configuration is verifiable from the public UI. No source text and no provider credential are sent to the client.
 - Added authenticated `GET /api/evidence/:reference`, account deletion, run provenance, D1-compatible persistence changes, and a working ESLint configuration.
 - Added explicit behavior tests and `SPEC_AUDIT.md`.
 
 ## Verification
 
-- `npm test`: PASS — 40 files, 142 tests.
+- `npm test`: PASS — 41 files, 145 tests.
 - `npm run typecheck`: PASS.
 - `npm run build`: PASS (Vercel React Router client and SSR artifacts).
 - `npm run lint`: PASS (`eslint . --max-warnings=0`).
