@@ -17,17 +17,21 @@ Status: **PARTIAL — audited implementation fixes pass all local gates; live cr
 - Hero image uses the supplied asset without crop, gradient, or recolor; it is contained with reserved aspect ratio and flat fallback. Logo and favicon are unchanged.
 - Gate Trace is one-pass and event-driven with a reduced-motion static equivalent.
 - Production authentication fails closed if `BETTER_AUTH_SECRET` is absent.
+- A fresh serverless instance now bootstraps the Better Auth schema on boot (`app/lib/auth-schema.server.ts`), so account APIs return `401` instead of failing with `SchemaMismatchError` on a brand-new database.
+- Action-only API routes (`/api/checks`, `/api/checks/sample`, `/api/checks/live`, `/api/v1/evaluate`, `/api/account`) answer `GET` with `405` and an `Allow` header instead of a router failure.
+- `/favicon.ico` resolves using a byte-identical copy of the supplied favicon, removing the browser 404.
 - Added authenticated `GET /api/evidence/:reference`, account deletion, run provenance, D1-compatible persistence changes, and a working ESLint configuration.
 - Added explicit behavior tests and `SPEC_AUDIT.md`.
 
 ## Verification
 
-- `npm test`: PASS — 24 files, 62 tests.
+- `npm test`: PASS — 26 files, 66 tests.
 - `npm run typecheck`: PASS.
 - `npm run build`: PASS (Vercel React Router client and SSR artifacts).
 - `npm run lint`: PASS (`eslint . --max-warnings=0`).
 - `git diff --check`: PASS.
 - `npm install`: PASS; npm reports 3 moderate dependency advisories for review.
+- Production (https://sentry-ten-gold.vercel.app): `/`, `/check`, `/runs`, `/policies`, `/sources`, `/integrate`, `/privacy`, `/terms`, `/api/health` render; `/api/policies`, `/api/runs`, `/api/evidence/:ref` return `401`; `/api/checks` returns `405`; `POST /api/checks/sample` returns `200` with a verdict; `POST /api/checks/live` returns `503` with an unavailable-evidence HOLD, as designed without partner credentials.
 
 ## External gates and explicitly incomplete items
 

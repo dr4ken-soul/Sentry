@@ -1,6 +1,6 @@
 # Explicit specification audit
 
-Status: **PARTIAL** — implementation fixes and local gates pass; production credentials, permissions, legal publication, durable Vercel persistence, and live partner data remain externally blocked.
+Status: **PARTIAL** — implementation fixes pass local gates and the public production deployment; production credentials, permissions, legal publication, durable Vercel persistence, and live partner data remain externally blocked.
 
 | Requirement | Status | Evidence |
 |---|---|---|
@@ -29,6 +29,10 @@ Status: **PARTIAL** — implementation fixes and local gates pass; production cr
 | Working lint command | PASS | `eslint.config.js`, `npm run lint` |
 | D1-compatible repository and runtime-neutral boundaries | PASS | `app/lib/persistence.ts`, `app/lib/d1-repository.test.ts` |
 | Vercel React Router build remains working | PASS locally | `npm run build` |
+| Fresh-instance auth schema bootstrap (no SchemaMismatchError) | PASS locally + production | `app/lib/auth-schema.server.ts`, `app/lib/auth-schema.test.ts`; production `/api/policies`, `/api/runs`, `/api/evidence/:ref` return 401 |
+| Action-only API routes answer GET with 405 + Allow | PASS locally + production | `app/routes/api.method.test.ts`; production `/api/checks` returns 405 |
+| `/favicon.ico` resolves without a 404 | PASS | `public/favicon.ico` (byte-identical copy of the supplied favicon) |
+| Production auth secret configured | PASS | `BETTER_AUTH_SECRET` set in Vercel production env; `/api/health` reports `betterAuth: true` |
 | Google OAuth production login | BLOCKED | Requires `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, callback registration |
 | Centaur live partner response | BLOCKED | Requires approved key, permission, and `CENTAUR_LIVE_ENABLED=true` |
 | Durable Vercel account persistence | BLOCKED | Requires hosted durable DB selection/terms; local repository is process-local |
