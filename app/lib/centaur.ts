@@ -104,6 +104,8 @@ export async function resolveCentaurEvidence(options: CentaurAdapterOptions): Pr
   } catch (error) {
     return { state: stateForError(error) };
   }
+  // A read that stopped early still produced usable evidence; report it as
+  // partial rather than throwing away what was already collected.
 
   if (!events.length) {
     try {
@@ -132,8 +134,13 @@ export async function resolveCentaurEvidence(options: CentaurAdapterOptions): Pr
     try {
       const messagePage = await client.listAllMessages({ ids: messageIds, limit: 200 }, { maxPages: 2 });
       messages.push(...messagePage.items);
+      if (messagePage.truncated) truncated = true;
     } catch (error) {
-      return { state: stateForError(error) };
+      const failure = stateForError(error);
+      // A message read that fails after the events were read leaves evidence
+      // that cannot be attributed, which is an incomplete read, not a dead one.
+      if (failure === "unavailable" && events.length) return { state: "incomplete", observedAt: events[0]?.timeOfEvent, references: [] };
+      return { state: failure };
     }
   }
 

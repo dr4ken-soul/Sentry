@@ -319,13 +319,28 @@ export class CentaurClient {
     return this.request("/assets", { limit: 200, ...query });
   }
 
-  /** Walks every documented cursor page for a list endpoint. */
+  /**
+   * Walks every documented cursor page for a list endpoint.
+   *
+   * A read that fails part-way keeps the pages already collected and reports
+   * `truncated`, so a transient provider failure never discards good data and
+   * never masquerades as a complete read. An authentication or permission
+   * failure is still surfaced, because that is a configuration problem the
+   * operator must see rather than a partial read.
+   */
   private async listAll<T>(path: string, query: CentaurQuery, options?: { maxPages?: number }): Promise<{ items: T[]; truncated: boolean }> {
     const maxPages = options?.maxPages ?? this.defaultMaxPages;
     const items: T[] = [];
     let cursor: string | undefined;
     for (let page = 0; page < maxPages; page++) {
-      const envelope = await this.request(path, { limit: 200, ...query, ...(cursor ? { cursor } : {}) });
+      let envelope: CentaurEnvelope;
+      try {
+        envelope = await this.request(path, { limit: 200, ...query, ...(cursor ? { cursor } : {}) });
+      } catch (error) {
+        if (error instanceof CentaurError && (error.state === "denied" || error.state === "rate_limited" || error.state === "invalid_request")) throw error;
+        if (items.length) return { items, truncated: true };
+        throw error;
+      }
       items.push(...(envelope.results as T[]));
       if (!envelope.meta?.hasMore || !envelope.meta.nextCursor) return { items, truncated: false };
       cursor = envelope.meta.nextCursor;
