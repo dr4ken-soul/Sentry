@@ -14,7 +14,7 @@ export async function action({ request }: Route.ActionArgs) {
     const policies = await repository.listPolicies(owner);
     const stored = policies.find(p => p.id === body.policyId || p.policy.id === body.policyId);
     if (!stored) return Response.json({ error: "An owned policy is required" }, { status: 400 });
-    const evidence = await resolveCentaurEvidence({apiKey:process.env.CENTAUR_API_KEY??"",liveEnabled:process.env.CENTAUR_LIVE_ENABLED==="true"});
+    const evidence = await resolveCentaurEvidence({apiKey:process.env.CENTAUR_API_KEY??"",liveEnabled:process.env.CENTAUR_LIVE_ENABLED==="true",assetRef: intent.Symbol.split("/")[0]});
     const result = evaluate(intent, stored.policy, evidence, new Date().toISOString());
     const run = await repository.createRun(owner, result, { intent, policyVersion: stored.policy.version, fallbackApplied: result.freshness.fallbackApplied });
     return Response.json({ ...result, runId: run.id, policyVersion: stored.policy.version, fallbackApplied: result.freshness.fallbackApplied, sourceStatus: evidence.state }, { status: 201, headers: { "cache-control": "no-store" } });

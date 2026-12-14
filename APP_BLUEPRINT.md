@@ -5,7 +5,7 @@
 - **Product:** Sentry
 - **Purpose:** Source-backed advisory review gate for proposed trades from AI trading agents.
 - **Platform:** Responsive web application plus authenticated server-side HTTP evaluation endpoint.
-- **State:** Gate decisions and the follow-up profile choices are recorded below; unresolved choices are listed in `FRONTEND_SPEC.md` §12. This blueprint describes architecture and contracts for review; an implementation now exists in this repository, while production accounts, credentials, external permissions, and durable deployment databases remain gated. User-provided public repository: [dr4ken-soul/Sentry](https://github.com/dr4ken-soul/Sentry).
+- **State:** Gate decisions and the follow-up profile choices are recorded below; unresolved choices are listed in `FRONTEND_SPEC.md` §12. This blueprint describes architecture and contracts for review; an implementation now exists in this repository and is deployed on Vercel. Production credentials, external partner permissions, and the operator's own Neon database remain gated. User-provided public repository: [dr4ken-soul/Sentry](https://github.com/dr4ken-soul/Sentry).
 - **No execution/custody:** Sentry does not place orders, hold funds or guarantee safety, accuracy or profit. The calling agent/operator decides whether to honor a response.
 
 | Gate | Recorded decision |
@@ -18,7 +18,7 @@
 | 5 | Gate Sequence with real interactive decision branch; Decision Bench; Run Ledger; Evidence Ledger; guided first policy then Rule Sheet; Protocol Bench; reference footer and closing CTA. |
 | 6 | Clearance light; sans + tabular mono; semantic status colors; restrained event-driven motion; reduced motion; Gate Trace after completed assessment. |
 | 7 | Landing-only static atmospheric image with technical SVG linework; user-supplied, already-reframed image [`assets/hero-image.jpg`](https://github.com/dr4ken-soul/Sentry/blob/main/assets/hero-image.jpg) in the Sentry repository; use it as-is; hybrid real UI + coded diagram. Use the user-supplied [symbol logo](https://github.com/dr4ken-soul/Sentry/blob/main/assets/sentry-logo.png) and [favicon](https://github.com/dr4ken-soul/Sentry/blob/main/assets/sentry-favicon.png) from [`assets/`](https://github.com/dr4ken-soul/Sentry/tree/main/assets); display only the symbol with no wordmark anywhere in the site. |
-| 8 | React Router framework mode + Cloudflare Vite, Workers/D1, Better Auth, Google OAuth; CoinGecko Basic selected for pair-candidate discovery after use/license confirmation; optional server-side Gemini; Centaur integration gated by permission and terms. |
+| 8 | React Router framework mode. The shipped runtime is Vercel React Router (Node serverless) with managed Postgres for durable persistence; the Cloudflare Workers/D1 boundaries are retained and remain D1-compatible. Better Auth with Google OAuth; CoinGecko Basic selected for pair-candidate discovery after use/license confirmation; optional server-side Gemini; Centaur integration gated by permission and terms. |
 
 ## 2. System boundary
 
@@ -44,7 +44,7 @@ Cloudflare Worker server routes
                └── Optional paid-tier AI provider: explanatory text only
 ```
 
-Sentry owns input validation, policy evaluation, verdict generation, provenance/freshness status, UI, Sentry-native records and API responses. CoinGecko supplies pair candidates only; a Sentry maintainer approves canonical registry entries. CoinGecko prices/volume are not verdict inputs. Centaur is authoritative only for its own source data. Better Auth/Google manage authentication protocol concerns. The repository preserves D1-compatible runtime boundaries, while the currently verified public deployment uses Vercel React Router; production hosting and durable database selection remain gated by account/provider approval. AI output is non-authoritative and never changes policy outcome.
+Sentry owns input validation, policy evaluation, verdict generation, provenance/freshness status, UI, Sentry-native records and API responses. CoinGecko supplies pair candidates only; a Sentry maintainer approves canonical registry entries. CoinGecko prices/volume are not verdict inputs. Centaur is authoritative only for its own source data. Better Auth/Google manage authentication protocol concerns. The verified public deployment uses Vercel React Router with managed Postgres (see §5.3b); the Cloudflare/D1 boundaries are preserved for a Workers deployment. AI output is non-authoritative and never changes policy outcome.
 
 ## 3. Route and navigation architecture
 
@@ -188,6 +188,42 @@ The `CoinGecko Basic` plan's 100k credits are not a promise that scanning every 
 
 **Primary sources checked 2026-12-11:** [CoinGecko tickers endpoint](https://docs.coingecko.com/reference/coins-id-tickers), [CoinGecko coin list](https://docs.coingecko.com/reference/coins-list), [exchange list](https://docs.coingecko.com/reference/exchanges-list), [pricing](https://www.coingecko.com/en/api/pricing), and [API Terms](https://www.coingecko.com/en/api_terms); [CoinMarketCap exchange market pairs](https://coinmarketcap.com/api/documentation/pro-api-reference/exchange/#market-pairs-latest-2), [pricing](https://coinmarketcap.com/api/pricing/), [commercial terms](https://coinmarketcap.com/legal/pro-api-terms-commercial/); [CoinPaprika markets endpoint](https://docs.coinpaprika.com/api-reference/coins/get-markets-by-coin-id), [plans](https://coinpaprika.com/api/pricing), and [Enterprise](https://coinpaprika.com/api/enterprise); [CCData/CryptoCompare API license](https://www.cryptocompare.com/api-licence-agreement); [DEX Screener API terms](https://docs.dexscreener.com/api/api-terms-and-conditions); [Binance market-data-only docs](https://developers.binance.com/docs/binance-spot-api-docs/faqs/market_data_only), [Coinbase Market Data Terms](https://www.coinbase.com/legal/market_data), [Kraken commercial-use guidance](https://docs-legacy.kraken.com/api/docs/guides/global-intro/). These are targeted source checks, not legal advice.
 
+### 5.2a Centaur Partner API feed contract (verified 2026-12-14)
+
+Sentry consumes Centaur as an evidence source. The contract below was verified against the official documentation (`https://docs.centaur.io`, index at `https://partners.centaur.io/docs/llms.txt`) and is implemented in `app/lib/centaur-client.ts` and `app/lib/centaur.ts`. The full research record is kept in `.research/centaur-contract.md`.
+
+**There is no documented `/v1/evidence` endpoint.** The evidence surface is the curated feed, trade events, source messages and positions.
+
+| Item | Contract |
+|---|---|
+| Base URL | `https://api.centaur.io/v2` (v1 remains available; `partners.centaur.io/api/v2` is the legacy host) |
+| OpenAPI / Swagger | `https://api.centaur.io/v2/openapi.json`, `https://api.centaur.io/v2/docs` |
+| Authentication | `x-api-key: ***>` request header. There is **no** `Authorization: Bearer` scheme. Keys are created at `https://app.centaur.io/settings/api-keys` |
+| Scopes | `feed.read`, `events.read`, `views.read`, `messages.read`, `summaries.read`, `positions.read`, `directory.read`, `stats.read`, `theses.read`, `webhooks.manage` |
+| Success envelope | `{ "success": true, "data": { "results": [...], "meta": { "hasMore", "nextCursor", "serverTime", ... } }, "requestId": "..." }` |
+| Error envelope | `{ "success": false, "error": { "code", "message" }, "requestId": "..." }` |
+| Pagination | Forward-only cursor pagination. Advance with `data.meta.nextCursor` while `data.meta.hasMore`. No page numbers, no offset |
+| Page limits | 200 rows generally; 100 source-message groups for the partner feed |
+| Rate allowance | 1000 requests per API key per rolling one-hour window; exhaustion is HTTP `429` with code `RATE_LIMITED` |
+| Documented error statuses | `400 INVALID_CURSOR`, `401 UNAUTHORIZED` / `API_KEY_OWNER_INELIGIBLE`, `403 FORBIDDEN` / `PARTNER_SUSPENDED` / `PARTNER_REQUIRED`, `422 VALIDATION_ERROR` / `AMBIGUOUS_IDENTIFIER` / `BUCKET_LIMIT_EXCEEDED`, `429 RATE_LIMITED`, `503 AUTHENTICATION_UNAVAILABLE`; the position-selection endpoint adds `413` and `504` |
+
+**Endpoints Sentry uses**
+
+| Endpoint | Scope | Purpose in Sentry |
+|---|---|---|
+| `GET /v2/events` | `events.read` | Trade events (`open`/`close`/`increase`/`decrease`). Filter with `assetRefs`, `traderRefs`, `directions`, `types`, `startTime`/`endTime`, `limit` (max 200), `cursor` |
+| `GET /v2/messages` | `messages.read` | Source messages that carry the original post and attribution. Filter with `ids`, `traderIds`, `sourcePlatforms`, `startTime`/`endTime`, `limit`, `cursor` |
+| `GET /v2/positions/open` | `positions.read` | Current open positions. No time bounds accepted |
+| `GET /v2/positions` | `positions.read` | Position history selected by **open time** |
+| `GET /v2/feed` | `feed.read` | Curated partner feed of source-message groups; `since` change polling is mutually exclusive with `cursor` |
+| `GET /v2/assets` | `directory.read` | Asset/symbol resolution: `GET /v2/assets?search=BTC` returns the asset `id` used by `assetIds` |
+
+**Evidence attribution model.** A trade event links to its source post through the nullable `messageId` (the opaque Source Message ID). `GET /v2/messages?ids=<id>` hydrates it. The message carries `source.platform` (`TELEGRAM` or `X`), `source.identity` (`displayName`, `handle`, `profileUrl`, `audienceCount`), and `source.preview` (`writtenAt`, `url`, `text`, `attachments[]`). There is no documented generic `attribution` string; attribution is structural and Sentry derives the label it displays. Sentry stores only the reference id, the original-post URL, the derived attribution label and the source timestamp — never the raw source text, which is sanitized before display and never persisted.
+
+**Time semantics.** Feed/events/messages select rows inside the window; positions select by open time; summaries select by window overlap. Every list response returns `meta.serverTime`, and `meta.appliedTimeRange` reports the bounds actually applied when the request omitted them.
+
+**Truthful states implemented in Sentry.** `present`, `missing`, `partial` (pagination capped), `incomplete` (an event could not be attributed to a source message), `denied`, `rate_limited`, `unavailable`. A live request never falls back to sample evidence; the configured per-policy missing/stale fallback applies instead.
+
 ### 5.2 Evaluation response (conceptual)
 
 ```json
@@ -230,6 +266,47 @@ The `CoinGecko Basic` plan's 100k credits are not a promise that scanning every 
 | Source evidence | `GET /api/evidence/:reference` | Context-specific authorization | On-demand permitted source fetch; no durable source text cache |
 
 Paths are proposed internal contracts, not an approved external compatibility promise. Version public agent API separately before launch. Enforce request validation, rate limits, authorization, safe logging, idempotency and abuse controls. Exact CSRF/session handling must match Better Auth and Workers runtime docs at implementation. CoinGecko synchronization is a scheduled server-side job, not a public request route; do not expose an endpoint that lets unauthenticated callers spend the API quota or change the global registry.
+
+### 5.3a CoinGecko pair-candidate importer contract (verified 2026-12-14)
+
+Sentry uses CoinGecko **only** to discover candidate crypto pairs for a curated registry. Prices, volumes, logos, trust scores and raw payloads are transient inputs and are never persisted as Sentry records. The contract below was verified against the official documentation (`https://docs.coingecko.com/reference/`) and is implemented in `app/lib/coingecko-client.ts` and `app/lib/pair-registry.ts`. The full research record is kept in `.research/coingecko-contract.md`.
+
+| Item | Contract |
+|---|---|
+| Demo base URL | `https://api.coingecko.com/api/v3` with header `x-cg-demo-api-key` |
+| Pro base URL | `https://pro-api.coingecko.com/api/v3` with header `x-cg-pro-api-key` |
+| Query-string alternative | `x_cg_demo_api_key` / `x_cg_pro_api_key`. Headers are preferred; a key in a URL can leak into logs |
+| Generic `x-cg-api-key` | **Not documented** as a valid authentication name |
+| Key creation | `https://www.coingecko.com/en/developers/dashboard` → **+ Add New Key** |
+| Plans / pricing | `https://www.coingecko.com/en/api/pricing` |
+| Discovery endpoints | `GET /exchanges/list` (unpaginated id/name map) and `GET /exchanges/{id}/tickers` (paginated, 100 per page) |
+| Stable pagination | `order=base_target` on `/exchanges/{id}/tickers` is the documented stable sort |
+| Ticker fields used | `base`, `target`, `market.identifier`, `market.type`, `last_traded_at`, `is_stale`, `is_anomaly` |
+| Ticker fields discarded | `last`, `volume`, `converted_*`, `logo`, `trade_url`, `token_info_url`, `trust_score`, `bid_ask_spread_percentage`, raw payload |
+| Rate limits | Demo 100 req/min, Basic 300/min, Analyst/Lite 500/min, Pro 1000/min; monthly call credits apply per plan |
+| Plan requirements | The exchange/ticker discovery endpoints are available on Basic and above. `/coins/list/new` is Analyst+ only and is not required by this importer |
+| Errors | `429` rate limit; `401` missing/invalid key; `403` blocked; `500`/`503` transient. Application codes: `10002` missing key, `10005` plan restricted, `10010`/`10011` wrong key type, `10014` invalid parameter. The error body may be `status.error_code`/`status.error_message`, `error.status.error_code`/`error_message`, or a plain string `error` |
+| Commercial terms | A **paid** plan is required for commercial use, and CoinGecko attribution ("Powered by CoinGecko" / "Data provided by CoinGecko") must be shown. The standard licence does not permit redistribution or resale of the data/API. Terms: `https://www.coingecko.com/en/api_terms`; attribution guide: `https://brand.coingecko.com/resources/attribution-guide` |
+
+**No global endpoint returns every spot CEX pair in one request.** The importer therefore reads Sentry's own approved exchange allowlist and calls `GET /exchanges/{id}/tickers` per approved exchange with `order=base_target`, paginating until a short page is returned, with a hard page cap.
+
+**Implementation gates.** The importer runs only when `COINGECKO_IMPORTER_ENABLED=true`, a `COINGECKO_API_KEY` is present, **and** `COINGECKO_TERMS_ACCEPTED=true` records that the operator accepted CoinGecko's commercial terms. If any of these is missing, the route answers `409` with the specific missing requirement and never calls the provider. Candidate records expire 24 hours after fetch so they are refreshed or dropped inside the approved window.
+
+### 5.3b Durable production persistence (decided 2026-12-14)
+
+The shipped deployment is a React Router v7 Node serverless function on Vercel. A per-instance SQLite file is not durable, so Sentry's production persistence target is **managed Postgres**.
+
+| Item | Decision |
+|---|---|
+| Provider | Neon Postgres through the Vercel Marketplace native integration (`https://vercel.com/marketplace/neon`), or a Neon project created directly at `https://console.neon.tech/app/projects` |
+| Why | The Marketplace integration provisions and bills the database through the Vercel account and injects the connection variables into the project without extra setup. Free tier: 100 projects, 100 CU-hours/project/month, 1 GB storage/project, 5 GB egress/project/month |
+| Connection variables | `DATABASE_URL` (pooled — used at runtime) and `DATABASE_URL_UNPOOLED` (direct — used for migrations and schema checks) |
+| Driver | `pg` against the pooled URL for this Vercel Node/Fluid runtime; `@neondatabase/serverless` is the HTTP/edge alternative |
+| Auth storage | Better Auth runs against the same Postgres database through the Kysely Postgres dialect, so accounts and sessions survive a cold start. Without `DATABASE_URL` the app falls back to the local SQLite file and bootstraps its schema on boot |
+| Repository | `app/lib/postgres-repository.ts` implements the same owner-scoped repository contract as the in-memory repository: policies, runs, agents, credential verification, and account deletion in a single transaction that removes the owner's runs, policies and agents without touching another owner's rows |
+| Migrations | `app/lib/migrations.ts` runs the ordered schema SQL idempotently inside a transaction and records applied ids in `schema_migrations`; the SQL is embedded in the module so it works from a bundled serverless function and is kept byte-identical to `migrations/*.sql` by a test |
+| Cloudflare D1 | The D1 migrations and repository boundary are retained and remain D1-compatible, but D1 is not the primary Vercel database. D1 Time Travel is documented as 7 days on Workers Free and 30 days on Workers Paid; legacy snapshots are retained 24 hours; a deleted database can be undeleted for 7 days. Cloudflare does **not** publicly document immediate row-level erasure from history or a precise backup purge timestamp after deletion |
+| Retention honesty | The 30-day encrypted-backup promise is an application-owned commitment, not a provider guarantee. Sentry deletes the owner's active records immediately on confirmed account deletion, and the app does not claim that a provider has already erased every historical copy. Confirming the provider-side erasure window is an operator/legal task |
 
 ### 5.4 Candidate D1 data boundaries
 
@@ -287,7 +364,7 @@ Approved retention: user-saved Sentry records remain until user deletion; upon c
 ## 8. Frontend module boundaries
 
 Proposed structure after implementation authorization:
-
+***
 ```text
 app/
   routes/                 React Router route modules (public/auth/private destinations)

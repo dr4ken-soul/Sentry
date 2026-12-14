@@ -29,16 +29,24 @@ Status: **PARTIAL** — implementation fixes pass local gates and the public pro
 | Working lint command | PASS | `eslint.config.js`, `npm run lint` |
 | D1-compatible repository and runtime-neutral boundaries | PASS | `app/lib/persistence.ts`, `app/lib/d1-repository.test.ts` |
 | Vercel React Router build remains working | PASS locally | `npm run build` |
+| Google OAuth route path resolves (no 404) | PASS | `app/lib/auth-route.test.ts`; Better Auth `basePath=/auth` matches the mounted `auth/*` route |
+| Google sign-in starts the OAuth flow | PASS | `app/components/GoogleSignIn.tsx`; Better Auth social sign-in is a POST to `/auth/sign-in/social` with `provider` and `callbackURL` in the body, and the returned authorize URL points at `accounts.google.com` with redirect URI `<origin>/auth/callback/google`. Verified with a stub Google client against a live local server |
+| Centaur v2 feed contract implemented | PASS locally | `app/lib/centaur-client.ts`, `app/lib/centaur.ts`; x-api-key auth, cursor pagination, typed failure states |
+| Durable Postgres persistence wired | PASS locally (needs `DATABASE_URL`) | `app/lib/postgres-repository.ts`, `app/lib/migrations.ts`, `app/lib/database-url.ts`, `app/lib/auth-postgres.server.ts` |
+| CoinGecko pair-candidate importer | PASS locally (needs key + terms flag) | `app/lib/coingecko-client.ts`, `app/lib/pair-registry.ts`, `app/routes/api.pair-candidates.ts` |
+| Anonymous session run ledger | PASS | `app/lib/session-runs.ts`; appended on each completed check, listed and deletable in `/runs` |
+| Policy edit + Rule Sheet values | PASS | `app/routes/policies.tsx`; `PUT /api/policies/:id` wired, version increments |
+| Integrate non-executing test executable | PASS | `app/routes/integrate.tsx`; sends `mode=agent`, credential and a selected owned policy |
 | `npm start` serves the built app with `.env` loaded | PASS | `scripts/start.mjs`, `scripts/start.test.ts`; verified boot on a fresh port |
 | Fresh-instance auth schema bootstrap (no SchemaMismatchError) | PASS locally + production | `app/lib/auth-schema.server.ts`, `app/lib/auth-schema.test.ts`; production `/api/policies`, `/api/runs`, `/api/evidence/:ref` return 401 |
 | Action-only API routes answer GET with 405 + Allow | PASS locally + production | `app/routes/api.method.test.ts`; production `/api/checks` returns 405 |
 | `/favicon.ico` resolves without a 404 | PASS | `public/favicon.ico` (byte-identical copy of the supplied favicon) |
 | Production auth secret configured | PASS | `BETTER_AUTH_SECRET` set in Vercel production env; `/api/health` reports `betterAuth: true` |
-| Google OAuth production login | BLOCKED | Requires `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, callback registration |
-| Centaur live partner response | BLOCKED | Requires approved key, permission, and `CENTAUR_LIVE_ENABLED=true` |
-| Durable Vercel account persistence | BLOCKED | Requires hosted durable DB selection/terms; local repository is process-local |
+| Google OAuth production login | BLOCKED on credentials only | Application side complete and verified. Requires `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` and a Google OAuth client with redirect URI `<origin>/auth/callback/google` |
+| Centaur live partner response | BLOCKED on permission only | Full v2 contract implemented and locally tested. Requires `CENTAUR_API_KEY`, written permission/Order Form and `CENTAUR_LIVE_ENABLED=true` |
+| Durable Vercel account persistence | IMPLEMENTED, needs `DATABASE_URL` | Neon Postgres via the Vercel Marketplace. `DATABASE_URL` (pooled) activates the Postgres repository and Postgres-backed Better Auth; `DATABASE_URL_UNPOOLED` is used for migrations |
 | Cloudflare D1 production deployment | BLOCKED | Requires `DB`, `D1_DATABASE_ID`, migration execution and Cloudflare account |
-| CoinGecko importer | BLOCKED | Requires written registry-use approval, Pro key, and enable flag |
+| CoinGecko importer | IMPLEMENTED, needs key + terms flag | Full client, pagination, review queue and registry persistence implemented. Requires `COINGECKO_API_KEY`, `COINGECKO_IMPORTER_ENABLED=true`, `COINGECKO_TERMS_ACCEPTED=true`, and a paid plan with attribution for customer-facing use |
 | Production privacy publication | BLOCKED | Requires operator legal name, address, and privacy contact |
 | Backups expire within 30 days / legal retention verification | BLOCKED | Requires provider and legal verification |
 | WCAG 2.2 AA, browser/mobile matrix | NOT DONE | No approved external audit tooling/environment supplied in this pass |

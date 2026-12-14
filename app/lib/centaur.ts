@@ -1,30 +1,170 @@
-export type CentaurEvidence = { state: "present" | "missing" | "unavailable" | "denied" | "partial" | "rate_limited" | "incomplete"; observedAt?: string; references?: Array<{ sourceType: string; sourceId?: string; url?: string; attribution?: string; sourceAt?: string }> };
-export interface CentaurAdapterOptions { apiKey: string; liveEnabled: boolean; fetchImpl?: typeof fetch; }
+/**
+ * Centaur evidence adapter.
+ *
+ * Contract verified against the official Centaur Partner documentation on
+ * 2026-12-14; see `.research/centaur-contract.md` for the full reference.
+ *
+ * There is no documented `/v1/evidence` endpoint. The real evidence surface is:
+ *   - `GET /v2/events`   trade events (open/close/increase/decrease)
+ *   - `GET /v2/messages` source messages that carry the original post + attribution
+ *   - `GET /v2/positions/open` current open positions
+ *
+ * A trade event links to its source post through `messageId` (the opaque
+ * Source Message ID). Sentry never stores raw source text; it keeps only the
+ * reference, attribution and the original-post timestamp.
+ */
+import { CentaurClient, CentaurError, type CentaurEvent, type CentaurMessage, type CentaurPosition } from "./centaur-client";
 
-export function sanitizeCentaurText(input: string): string {
-  return input.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, "").replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, "").replace(/<iframe\b[^>]*>[\s\S]*?<\/iframe>/gi, "").replace(/on\w+\s*=\s*(["']).*?\1/gi, "").replace(/javascript:/gi, "").trim();
+export type CentaurEvidence = {
+  state: "present" | "missing" | "unavailable" | "denied" | "partial" | "rate_limited" | "incomplete";
+  observedAt?: string;
+  references?: Array<{ sourceType: string; sourceId?: string; url?: string; attribution?: string; sourceAt?: string }>;
+};
+
+export interface CentaurAdapterOptions {
+  apiKey: string;
+  liveEnabled: boolean;
+  fetchImpl?: typeof fetch;
+  /** Optional asset reference (for example `BTC`) used to scope the evidence read. */
+  assetRef?: string;
+  /** Maximum cursor pages read per endpoint. */
+  maxPages?: number;
 }
 
+/** Strips markup and script content before any source text is displayed. */
+export function sanitizeCentaurText(input: string): string {
+  return input
+    .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, "")
+    .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, "")
+    .replace(/<iframe\b[^>]*>[\s\S]*?<\/iframe>/gi, "")
+    .replace(/on\w+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, "")
+    .replace(/javascript:/gi, "")
+    .trim();
+}
+
+function attributionFor(message: CentaurMessage): string | undefined {
+  const identity = message.source?.identity;
+  const name = identity?.displayName ?? identity?.handle;
+  const platform = message.source?.platform ?? identity?.platform;
+  const parts = [name, platform].filter((part): part is string => Boolean(part));
+  return parts.length ? parts.join(" \u00b7 ") : undefined;
+}
+
+function stateForError(error: unknown): CentaurEvidence["state"] {
+  if (error instanceof CentaurError) return error.state === "invalid_request" ? "unavailable" : error.state;
+  return "unavailable";
+}
+
+/**
+ * Reads permitted Centaur evidence for the requested asset.
+ *
+ * States are truthful and never silently substituted:
+ *   present     evidence with source attribution was found
+ *   missing     the provider answered but has no evidence for the request
+ *   partial     pagination was capped, so the read is incomplete
+ *   incomplete  some events could not be attributed to a source message
+ *   denied      the key is missing a scope or the account is ineligible
+ *   rate_limited the request allowance was exhausted
+ *   unavailable the provider could not be reached or the config is absent
+ */
 export async function resolveCentaurEvidence(options: CentaurAdapterOptions): Promise<CentaurEvidence> {
   if (!options.liveEnabled || !options.apiKey) return { state: "unavailable" };
-  const fetchImpl = options.fetchImpl ?? fetch;
-  const items: NonNullable<CentaurEvidence["references"]> = [];
-  let cursor: string|undefined;
-  let incomplete = false;
+
+  const maxPages = options.maxPages ?? 5;
+  const client = new CentaurClient({
+    apiKey: options.apiKey,
+    fetchImpl: options.fetchImpl,
+    maxPages,
+  });
+
+  const assetRefs = options.assetRef ? [options.assetRef] : undefined;
+  let events: CentaurEvent[] = [];
+  let truncated = false;
   try {
-    do {
-      const url = new URL("https://api.centaur.io/v1/evidence");
-      if (cursor) url.searchParams.set("cursor", cursor);
-      const response = await fetchImpl(url, { headers: { authorization: `Bearer ${options.apiKey}` } });
-      if (response.status === 401 || response.status === 403) return { state: "denied", references: items };
-      if (response.status === 429) return { state: "rate_limited", references: items };
-      if (!response.ok) return { state: "unavailable", references: items };
-      const body = await response.json() as { items?: Array<{ id?: string; observedAt?: string; sourceAt?: string; url?: string; attribution?: string }>; nextCursor?: string | null; complete?: boolean };
-      items.push(...(body.items ?? []).map(item => ({ sourceType: "Centaur", sourceId: item.id, url: item.url, attribution: item.attribution, sourceAt: item.sourceAt })));
-      cursor = body.nextCursor ?? undefined;
-      if (body.complete === false) incomplete = true;
-    } while (cursor);
-  } catch { return { state: "unavailable", references: items }; }
-  if (incomplete) return { state: "incomplete", observedAt: items[0]?.sourceAt, references: items };
-  return { state: items.length ? "present" : "missing", observedAt: items[0]?.sourceAt, references: items };
+    const eventPage = await client.listAllEvents(
+      { assetRefs, types: ["open", "close", "increase", "decrease"], limit: 200 },
+      { maxPages },
+    );
+    events = eventPage.items;
+    truncated = eventPage.truncated;
+  } catch (error) {
+    return { state: stateForError(error) };
+  }
+
+  if (!events.length) {
+    try {
+      const positions = await client.listAllOpenPositions({ assetRefs }, { maxPages: 1 });
+      if (positions.items.length) {
+        return {
+          state: truncated ? "partial" : "present",
+          observedAt: positions.items[0]?.openAt,
+          references: positions.items.map(position => ({
+            sourceType: "CentaurPosition",
+            sourceId: String(position.id),
+            attribution: position.direction ? `Centaur position \u00b7 ${position.direction}` : "Centaur position",
+            sourceAt: position.openAt,
+          })),
+        };
+      }
+    } catch (error) {
+      return { state: stateForError(error) };
+    }
+    return { state: "missing" };
+  }
+
+  const messageIds = [...new Set(events.map(event => event.messageId).filter((id): id is string => Boolean(id)))];
+  const messages: CentaurMessage[] = [];
+  if (messageIds.length) {
+    try {
+      const messagePage = await client.listAllMessages({ ids: messageIds, limit: 200 }, { maxPages: 2 });
+      messages.push(...messagePage.items);
+    } catch (error) {
+      return { state: stateForError(error) };
+    }
+  }
+
+  const byId = new Map(messages.map(message => [String(message.id), message]));
+  const references: NonNullable<CentaurEvidence["references"]> = [];
+  let unattributed = 0;
+  let newestEventAt: string | undefined;
+  let newestSourceAt: string | undefined;
+
+  for (const event of events) {
+    const eventTime = event.timeOfEvent;
+    if (eventTime && (!newestEventAt || eventTime > newestEventAt)) newestEventAt = eventTime;
+    if (!event.messageId) { unattributed += 1; continue; }
+    const message = byId.get(String(event.messageId));
+    if (!message) { unattributed += 1; continue; }
+    const sourceAt = message.source?.preview?.writtenAt;
+    if (sourceAt && (!newestSourceAt || sourceAt > newestSourceAt)) newestSourceAt = sourceAt;
+    references.push({
+      sourceType: "Centaur",
+      sourceId: String(message.id),
+      url: message.source?.preview?.url ?? undefined,
+      attribution: attributionFor(message),
+      sourceAt,
+    });
+  }
+
+  // Freshness is anchored to the source post time when attribution exists,
+  // because that is the moment the evidence actually became public.
+  const observedAt = newestSourceAt ?? newestEventAt;
+  if (truncated) return { state: "partial", observedAt, references };
+  if (unattributed > 0) return { state: "incomplete", observedAt, references };
+  return { state: references.length ? "present" : "missing", observedAt, references };
+}
+
+/** Convenience helper for callers that need the raw position view. */
+export async function resolveCentaurPositions(options: CentaurAdapterOptions): Promise<{ state: CentaurEvidence["state"]; positions: CentaurPosition[] }> {
+  if (!options.liveEnabled || !options.apiKey) return { state: "unavailable", positions: [] };
+  const client = new CentaurClient({ apiKey: options.apiKey, fetchImpl: options.fetchImpl, maxPages: options.maxPages ?? 5 });
+  try {
+    const page = await client.listAllOpenPositions(
+      { assetRefs: options.assetRef ? [options.assetRef] : undefined },
+      { maxPages: options.maxPages ?? 5 },
+    );
+    return { state: page.items.length ? "present" : "missing", positions: page.items };
+  } catch (error) {
+    return { state: stateForError(error), positions: [] };
+  }
 }

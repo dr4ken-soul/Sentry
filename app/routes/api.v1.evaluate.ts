@@ -19,7 +19,7 @@ export async function action({ request }: Route.ActionArgs) {
     const policies = await repository.listPolicies(owner.ownerId);
     const policy = policies.find(p => p.id === body.policyId || p.policy.id === body.policyId);
     if (!policy) return Response.json({ error: "A policy owned by this credential is required" }, { status: 403 });
-    const evidence = await resolveCentaurEvidence({apiKey:process.env.CENTAUR_API_KEY??"",liveEnabled:process.env.CENTAUR_LIVE_ENABLED==="true"});
+    const evidence = await resolveCentaurEvidence({apiKey:process.env.CENTAUR_API_KEY??"",liveEnabled:process.env.CENTAUR_LIVE_ENABLED==="true",assetRef: intent.Symbol.split("/")[0]});
     const result = evaluate(intent, policy.policy, evidence, new Date().toISOString());
     const run = await repository.createRun(owner.ownerId, result, { intent, policyVersion: policy.policy.version, fallbackApplied: result.freshness.fallbackApplied });
     return Response.json({ ...result, runId: run.id, mode: "agent", ownerId: owner.ownerId, policyVersion: policy.policy.version, fallbackApplied: result.freshness.fallbackApplied, sourceStatus: evidence.state }, { headers: { "cache-control": "no-store" } });

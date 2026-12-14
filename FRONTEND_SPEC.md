@@ -356,6 +356,24 @@ Use the supplied `assets/hero-image.jpg` at its existing 16:9 framing without al
 
 ## 12. Remaining decisions and external gates
 
+### 12a. Implemented UI behaviour (verified in the shipped build)
+
+- **Runs — anonymous session ledger.** Every completed assessment on `/check` is appended to a session-only ledger in `sessionStorage` (`app/lib/session-runs.ts`, capped at 50 entries). `/runs` lists those anonymous runs alongside account-scoped saved runs, marks the anonymous count explicitly, and deletes an anonymous run from session storage without a server call. Nothing anonymous is written to `localStorage`, a cookie, or the server, and the ledger disappears when the browser session ends. The account list remains owner-scoped and persists until deletion.
+- **Policies — complete guided creation and editing.** Every enabled rule collects its own value: pairs, sides, order types, maximum base quantity, maximum limit notional, evidence-required, and maximum evidence age. The Rule Sheet lists every rule with its configured values so an operator can see what is actually in force. An existing policy can be loaded into the form and saved as a new version through `PUT /api/policies/:id`; the server increments the policy version. Validation errors from the server are shown without discarding the entered values, and the submit control is disabled while a save is in flight.
+- **Integrate — executable non-executing test.** The test posts a real inert intent to `POST /api/v1/evaluate` with `mode=agent`, the issued credential, and a selected owned policy. It reports the returned verdict and the per-check outcomes, and it explains what is missing when it cannot run (no credential, or no policy yet, with a link to `/policies`). It never submits, routes, or executes an order.
+- **Auth — Google sign-in routing.** Better Auth is mounted at `basePath=/auth`, matching the `auth/*` route the application registers. The sign-in link, the OAuth callback, and the session endpoints all resolve under `/auth/*`.
+
+### 12b. External gates (credentials, permissions, operator actions)
+
+- Google OAuth requires `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` plus a registered OAuth client whose authorized redirect URI is `<origin>/auth/callback/google`. The application side is complete and the provider is enabled automatically once both values are present.
+- Live Centaur mode requires `CENTAUR_API_KEY` and `CENTAUR_LIVE_ENABLED=true`, plus Centaur's written permission and an agreed Order Form. The full v2 contract is implemented in `app/lib/centaur-client.ts`.
+- The CoinGecko importer requires `COINGECKO_API_KEY`, `COINGECKO_IMPORTER_ENABLED=true`, and `COINGECKO_TERMS_ACCEPTED=true` recording acceptance of CoinGecko's commercial terms. A paid plan and visible CoinGecko attribution are required for customer-facing use.
+- Durable persistence requires `DATABASE_URL` for the managed Postgres database (pooled) and optionally `DATABASE_URL_UNPOOLED` for migrations. The schema is applied automatically and idempotently on boot.
+- The privacy notice cannot be published until the operator supplies the legal name, address, privacy contact, processors, transfer locations, and effective date.
+- A formal WCAG 2.2 AA audit across real browsers and devices has not been performed; the automated and code-level checks in this repository are not a substitute for it.
+
+
+
 Completed profile decisions recorded on 2026-12-11:
 - Policy catalog: configurable allowed crypto-spot pairs; allowed side/order type; maximum base quantity (plus quote-notional cap only for limit orders when directly calculable); required Centaur evidence presence/freshness with per-policy fallback. No rule is silently pre-enabled.
 - FIX profile: FIX Latest `NewOrderSingle` in FIX JSON v1; crypto spot; Market (OrdType `1`) and Limit (`2`); Buy (Side `1`) and Sell (`2`); require StandardHeader with `MsgType=D` plus `ClOrdID`, `Symbol`, `Side`, `TransactTime`, `OrderQty`, `OrdType`; require `Price` only for Limit; require TimeInForce Day (`0`), GTC (`1`), IOC (`3`), or FOK (`4`); no GTD/expiry fields; reject unsupported order fields. Treat message as inert assessment input only; no venue-compatibility claim.

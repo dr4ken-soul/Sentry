@@ -163,6 +163,31 @@ Build the adapter and live-mode UI/state handling alongside `SAMPLE DATA`; do no
 
 **Exit evidence:** production smoke test with authorized credentials; security checks; restore/deletion drill; cost/limit monitoring and user sign-off.
 
+## 3a. Environment configuration and where each value comes from
+
+The application ships with every integration implemented. Each integration activates as soon as its environment values are present, so no code change is needed to go live.
+
+| Variable | Purpose | Where to obtain it |
+|---|---|---|
+| `BETTER_AUTH_SECRET` | Signs sessions and cookies. Must be at least 32 characters of high entropy | Generate locally, e.g. `openssl rand -base64 48`, then set it in the Vercel project environment variables |
+| `BETTER_AUTH_URL` | Public origin of the deployment, e.g. `https://sentry-ten-gold.vercel.app` | The live URL of this deployment |
+| `BETTER_AUTH_TRUSTED_ORIGINS` | Comma-separated origins accepted for auth callbacks | The same public origin |
+| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | Google OAuth client credentials | Google Cloud Console → APIs & Services → Credentials → OAuth client ID. Add the client secret as well |
+| `GOOGLE_REDIRECT_URI` | OAuth callback the Google client must accept | `https://sentry-ten-gold.vercel.app/auth/callback/google` |
+| `DATABASE_URL` | Pooled Postgres connection string for durable storage | Install the Neon integration from the Vercel Marketplace, or create a Neon project; the integration injects this value automatically |
+| `DATABASE_URL_UNPOOLED` | Direct Postgres connection string used for migrations | Same Neon project, direct endpoint |
+| `CENTAUR_API_KEY` | Centaur Partner API key | `https://app.centaur.io/settings/api-keys` |
+| `CENTAUR_LIVE_ENABLED` | Enables live Centaur reads (`true`) | Set after the Centaur permission and Order Form are confirmed |
+| `COINGECKO_API_KEY` | CoinGecko API key | `https://www.coingecko.com/en/developers/dashboard` |
+| `COINGECKO_IMPORTER_ENABLED` | Enables the pair-candidate importer (`true`) | Set after a paid CoinGecko plan is active |
+| `COINGECKO_TERMS_ACCEPTED` | Records acceptance of CoinGecko's commercial terms (`true`) | Set after the operator has accepted the terms at `https://www.coingecko.com/en/api_terms` |
+| `AGENT_CREDENTIAL_PEPPER` | Pepper used to hash agent credentials | Generate locally, e.g. `openssl rand -base64 48` |
+| `AUTH_DATABASE_PATH` | Local SQLite path used only when `DATABASE_URL` is absent | Any writable path; defaults to `.data/sentry.sqlite` locally |
+| `AI_PROVIDER` / `AI_API_KEY` | Optional non-authoritative explanation provider | The provider's console; the app stays fully functional without it |
+| `PRIVACY_CONTACT_EMAIL`, `OPERATOR_LEGAL_NAME`, `OPERATOR_LEGAL_ADDRESS` | Required for the published privacy notice | The operator's own details |
+
+**Local run.** `npm run build` then `npm start`. The start script resolves the built server bundle (including the hashed Vercel-preset directory), loads `.env` automatically, and prints the URL it serves on. `npm run db:migrate` applies the Postgres schema.
+
 ## 4. Verification matrix
 
 | Area | Required verification |
@@ -171,9 +196,9 @@ Build the adapter and live-mode UI/state handling alongside `SAMPLE DATA`; do no
 | Auth | Google callback exact redirect, state checks, safe return path, logout, session expiration, public demo no-login path. |
 | Authorization | Cross-account policy/run/credential access rejected; agent credential scoped to owner and allowed policy. |
 | Evaluation | Deterministic rules, all ALLOW/HOLD/BLOCK paths, unknowns, partial results, freshness threshold boundaries, fallback, invalid request, duplicate request and stale response races. |
-| Pair registry / CoinGecko | Plan/license covers the Sentry use; server-only key; IDs not symbols; CEX-only ticker data, full pagination, daily bounded import, credit/rate budget, stale/anomaly filtering, manual review, duplicate/currency handling, attribution, incomplete-import retention, no vendor price in verdict. |
-| Centaur | Minimum scopes, pagination, bounded window, rate limits, unavailable/denied/stale/partial states, sanitized HTML, attribution/original link, deletion/suppression response. |
-| Persistence | Anonymous session only; saved runs/policies remain until user deletion; deletion and dependent data behavior verified; source text absent from D1. |
+| Pair registry / CoinGecko | Plan/license covers the Sentry use; server-only key; IDs not symbols; CEX-only ticker data, full pagination, daily bounded import, credit/rate budget, stale/anomaly filtering, manual review, duplicate/currency handling, attribution, incomplete-import retention, no vendor price in verdict. Implemented in `app/lib/coingecko-client.ts` and `app/lib/pair-registry.ts`: the client selects the Demo/Pro base URL and header, classifies every documented error code, retries only transient failures, and paginates `/exchanges/{id}/tickers` with `order=base_target` under a hard page cap. The projection keeps only base, target, exchange id and observation time, and discards price, volume, logos and raw payloads. |
+| Centaur | Minimum scopes, pagination, bounded window, rate limits, unavailable/denied/stale/partial states, sanitized HTML, attribution/original link, deletion/suppression response. Implemented against the verified v2 contract in `app/lib/centaur-client.ts`: `x-api-key` authentication, the documented success/error envelopes, cursor pagination with a page cap, and typed failure states for denied, rate-limited, invalid and unavailable responses. The evidence adapter reads trade events and hydrates their source messages for attribution, and never persists raw source text. |
+| Persistence | Anonymous session only; saved runs/policies remain until user deletion; deletion and dependent data behavior verified; source text absent from the database. The Postgres repository is covered by owner-scoping and transactional-deletion tests against a stub pool; account deletion removes the owner's runs, policies and agents in one transaction and leaves other owners' rows untouched. |
 | AI | Optional only; no decision authority; failure isolation; approved paid-tier/data behavior; no prohibited Centaur training/evaluation usage. |
 | UI | All five destinations desktop/mobile; keyboard; 360px, tablet, desktop, 200% zoom; no horizontal overflow; safe focus and browser back. |
 | Motion | Gate Trace only after completed assessment; static reduced-motion equivalent; no blocking input or fake progress. |

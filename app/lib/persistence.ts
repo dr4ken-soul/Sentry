@@ -1,5 +1,7 @@
 import type { EvaluationResult, Policy, TradeIntent } from "./types";
 import { verifyCredential } from "./credentials";
+import { resolveDatabaseConfig } from "./database-url";
+import { PostgresRepository } from "./postgres-repository";
 
 export interface StoredRun { id: string; ownerId: string; createdAt: string; result: EvaluationResult; intent?: TradeIntent; policyVersion?: number; fallbackApplied?: string; }
 export interface StoredPolicy { id: string; ownerId: string; createdAt: string; updatedAt: string; policy: Policy; }
@@ -37,8 +39,28 @@ export class InMemoryRepository {
   async deleteAccount(ownerId: string) { const owned = (rows: Map<string, {ownerId:string}>) => { for (const [id,row] of rows) if (row.ownerId === ownerId) rows.delete(id); }; owned(this.runs); owned(this.policies); owned(this.agents); return true; }
 }
 
-const globalRepo = globalThis as unknown as { __sentryRepository?: InMemoryRepository };
-export const repository = globalRepo.__sentryRepository ??= new InMemoryRepository();
+const globalRepo = globalThis as unknown as { __sentryRepository?: InMemoryRepository; __sentryRepositoryOverride?: Repository };
+export type Repository = InMemoryRepository | PostgresRepository;
+
+function selectRepository(): Repository {
+  if (globalRepo.__sentryRepositoryOverride) return globalRepo.__sentryRepositoryOverride;
+  const config = resolveDatabaseConfig(process.env);
+  if (config.mode === "postgres" && config.connectionString) return new PostgresRepository(config.connectionString);
+  return globalRepo.__sentryRepository ??= new InMemoryRepository();
+}
+
+/** The active repository; selection is lazy so importing this module never connects to a DB. */
+export const repository = new Proxy({} as Repository, {
+  get(_target, property) {
+    const active = selectRepository();
+    const value = active[property as keyof Repository];
+    return typeof value === "function" ? value.bind(active) : value;
+  },
+});
+
+export function setRepositoryForTesting(repo: Repository): void {
+  globalRepo.__sentryRepositoryOverride = repo;
+}
 
 export interface D1DatabaseLike { prepare(query: string): { bind(...values: unknown[]): D1StatementLike }; }
 export interface D1StatementLike { first<T=unknown>(): Promise<T|null>; all<T=unknown>(): Promise<{results:T[]}>; run(): Promise<{success:boolean}>; }
