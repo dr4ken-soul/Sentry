@@ -20,3 +20,7 @@ export async function action({ request }: Route.ActionArgs) {
     return Response.json({ ...result, runId: run.id, policyVersion: stored.policy.version, fallbackApplied: result.freshness.fallbackApplied, sourceStatus: evidence.state }, { status: 201, headers: { "cache-control": "no-store" } });
   } catch (e) { return Response.json({ error: e instanceof Error ? e.message : "Invalid request" }, { status: 400 }); }
 }
+
+export async function loader() {
+  return Response.json({ error: "Method not allowed" }, { status: 405, headers: { allow: "POST" } });
+}

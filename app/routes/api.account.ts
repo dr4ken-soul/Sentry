@@ -6,3 +6,7 @@ export async function action({request}:Route.ActionArgs){
   if(request.method!=="DELETE")return Response.json({error:"Method not allowed"},{status:405});
   await repository.deleteAccount(owner); return Response.json({deleted:true});
 }
+
+export async function loader() {
+  return Response.json({ error: "Method not allowed" }, { status: 405, headers: { allow: "DELETE" } });
+}

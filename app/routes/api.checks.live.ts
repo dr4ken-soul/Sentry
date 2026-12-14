@@ -14,3 +14,7 @@ export async function action({ request }: Route.ActionArgs) {
     return Response.json({ ...result, mode: "live", sourceStatus: evidence.state, reason: unavailable ? "Centaur evidence is not currently available." : undefined }, { status, headers: { "cache-control": "no-store" } });
   } catch (e) { return Response.json({ error: e instanceof Error ? e.message : "Invalid request" }, { status: 400 }); }
 }
+
+export async function loader() {
+  return Response.json({ error: "Method not allowed" }, { status: 405, headers: { allow: "POST" } });
+}

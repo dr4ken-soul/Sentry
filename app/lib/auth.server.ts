@@ -3,6 +3,7 @@ import { DatabaseSync } from "node:sqlite";
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { resolveAuthSecret } from "./auth-secret";
+import { ensureAuthSchema } from "./auth-schema.server";
 export { resolveAuthSecret } from "./auth-secret";
 
 export function resolveAuthDatabasePath(env: Record<string, string | undefined> = process.env): string {
@@ -14,6 +15,7 @@ const databasePath = resolveAuthDatabasePath();
 mkdirSync(dirname(databasePath), { recursive: true });
 const database = new DatabaseSync(databasePath);
 database.exec("PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON;");
+ensureAuthSchema(database);
 
 const google = process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET ? {
   clientId: process.env.GOOGLE_CLIENT_ID,
