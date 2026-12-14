@@ -1,45 +1,44 @@
 # Implementation audit
 
-Status: **PARTIAL — deployed public demo verified; account persistence and live integrations remain credential/permission blocked**.
+Status: **PARTIAL — audited implementation fixes pass all local gates; live credentials/permissions and durable production persistence remain externally blocked**.
 
-## Implemented and verified
+## Implemented and verified in this pass
 
-- All four authoritative specifications were read before implementation and remain unchanged.
-- Deterministic FIX JSON v1 crypto-spot evaluator covers the seven stable rule IDs in the required order, exact-decimal quantity/notional comparisons, freshness boundaries, and ALLOW/HOLD/BLOCK aggregation.
-- Public SAMPLE DATA and LIVE CENTAUR paths are isolated. Real Centaur requests remain permission-gated and truthfully unavailable.
-- Better Auth with Google OAuth configuration, secure seven-day sessions, SQLite local fallback, Cloudflare D1 repository boundary/migration, and owner-scoped account APIs are implemented.
-- Forged owner headers and invalid agent bearer credentials are rejected by integration tests.
-- Agent credentials are generated server-side, revealed once, stored only as hashes, and revocable.
-- Landing, Check, Runs, Policies, Sources, Integrate, privacy and terms routes render successfully.
-- Landing includes the supplied hero image and logo, technical SVG linework, and a server-backed interactive sample assessment.
-- Check includes separate sample/live states, editable FIX fields, preserved input, and a reduced-motion-safe Gate Trace.
-- Clearance tokens, responsive Gate Rail, pointer/hover/focus states, semantic verdict states, and reduced-motion rules are implemented.
-- `.env` and secret patterns are ignored; `.env.example` is tracked. No credential values were invented.
+- Evidence fallback semantics now distinguish explicit `ALLOW`, `HOLD`, and `BLOCK`; unresolved evidence checks remain `unknown`, enabled rules with absent values fail safely, and disabled allowlist rules are `not_applicable`.
+- Denied, unavailable, rate-limited, partial, incomplete, stale, and missing source states remain distinguishable.
+- Intent validation rejects every zero decimal form, excessive precision/magnitude, oversized identifiers, and oversized request bodies.
+- Policy schemas validate pairs, sides, order types, quantity/notional bounds, evidence settings, and fallback; server APIs use Zod and updates increment policy versions.
+- `POST /api/checks` evaluates server-side against the owner's policy and creates the run itself; caller-authored results are not accepted. Runs persist intent, policy version, and applied fallback.
+- Check anonymous state uses `sessionStorage`, preserves input/results across retry, disables duplicate submission, carries request IDs, and ignores stale responses.
+- Policy and Run UIs include complete guided rule values, Rule Sheet listing, run search/filter/detail, and deletion error recovery.
+- Integrate includes an executable non-executing API test and explicit revocation feedback.
+- Evidence responses preserve source reference, attribution, source time, and pair-registry context. Sample evidence remains isolated; account and agent paths do not silently substitute it.
+- Centaur adapter follows pagination and distinguishes missing, unavailable, denied, rate-limited, partial, and incomplete states. Unavailable live requests use configured fallback and return 503.
+- Hero image uses the supplied asset without crop, gradient, or recolor; it is contained with reserved aspect ratio and flat fallback. Logo and favicon are unchanged.
+- Gate Trace is one-pass and event-driven with a reduced-motion static equivalent.
+- Production authentication fails closed if `BETTER_AUTH_SECRET` is absent.
+- Added authenticated `GET /api/evidence/:reference`, account deletion, run provenance, D1-compatible persistence changes, and a working ESLint configuration.
+- Added explicit behavior tests and `SPEC_AUDIT.md`.
 
 ## Verification
 
-- `npm install`: passed; npm reports 3 moderate dependency advisories for review.
-- `npm test`: PASS — 13 files, 30 tests.
+- `npm test`: PASS — 24 files, 62 tests.
 - `npm run typecheck`: PASS.
-- `npm run build`: PASS.
-- Local production server smoke test: all six primary UI routes and `/api/health` returned HTTP 200.
-- Security smoke test: forged owner headers and invalid agent bearer credentials returned HTTP 401.
+- `npm run build`: PASS (Vercel React Router client and SSR artifacts).
+- `npm run lint`: PASS (`eslint . --max-warnings=0`).
+- `git diff --check`: PASS.
+- `npm install`: PASS; npm reports 3 moderate dependency advisories for review.
 
-## External gates
+## External gates and explicitly incomplete items
 
-- Google OAuth requires `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.
-- Cloudflare D1 requires `DB`, `D1_DATABASE_ID`, and migration execution.
-- Centaur live mode requires an approved key, written permission/terms, and `CENTAUR_LIVE_ENABLED=true`.
-- CoinGecko importer requires written registry-use approval, a Pro key, and `COINGECKO_IMPORTER_ENABLED=true`.
-- Production auth requires `BETTER_AUTH_SECRET`; agent credential issuance requires `AGENT_CREDENTIAL_PEPPER`. Vercel SQLite in `/tmp` is scratch-only and is not durable across function instances.
-- Production privacy publication requires the operator legal name, address, and privacy contact.
+- **BLOCKED:** Google OAuth requires `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and callback registration.
+- **BLOCKED:** Centaur live mode requires an approved key, written permission/terms, and `CENTAUR_LIVE_ENABLED=true`.
+- **BLOCKED:** Cloudflare D1 production use requires `DB`, `D1_DATABASE_ID`, migration execution, and a Cloudflare account. D1-compatible repository boundaries are implemented, but the Vercel build remains the verified runtime.
+- **BLOCKED:** Durable account persistence on Vercel requires a hosted database and acceptance of provider terms. The current local repository is process-local; D1 is ready for Cloudflare when configured.
+- **BLOCKED:** CoinGecko importer requires written registry-use approval, a Pro key, and `COINGECKO_IMPORTER_ENABLED=true`.
+- **BLOCKED:** Production auth requires `BETTER_AUTH_SECRET`; credential issuance requires `AGENT_CREDENTIAL_PEPPER`.
+- **BLOCKED:** Production privacy publication requires the operator legal name, address, and privacy contact.
+- **BLOCKED:** Backup expiry/legal retention verification requires provider and legal review.
+- **NOT DONE:** Formal WCAG 2.2 AA audit and complete external browser/device matrix were not performed in this pass.
 
-## Production deployment correction (2026-12-13)
-
-- FIXED: Vercel project framework changed from `Other` to `React Router`; the first deployment had built a static artifact and correctly produced 404s.
-- FIXED: production auth storage now uses writable `/tmp/sentry/sentry.sqlite` instead of creating `.data/` on Vercel's read-only filesystem; a regression test covers path selection.
-- FIXED: Deployment Protection was disabled for public access.
-- PASS: production deployment `dpl_H3RENx2Fg4H4M6LeYjE9XB5UMQrV` is READY with the React Router SSR function and route functions.
-- PASS: external fetches verified `/`, `/check`, `/runs`, `/policies`, `/sources`, `/integrate`, and `/api/health` return rendered Sentry content.
-- BLOCKED: durable account/policy/run/agent persistence on Vercel requires a hosted database and acceptance of the marketplace provider terms; no durable account behavior is claimed.
-- BLOCKED: Google OAuth requires the user's Google OAuth credentials and production callback registration.
+See `SPEC_AUDIT.md` for requirement-by-requirement PASS/PARTIAL/BLOCKED/NOT DONE status.

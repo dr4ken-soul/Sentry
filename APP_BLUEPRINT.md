@@ -5,7 +5,7 @@
 - **Product:** Sentry
 - **Purpose:** Source-backed advisory review gate for proposed trades from AI trading agents.
 - **Platform:** Responsive web application plus authenticated server-side HTTP evaluation endpoint.
-- **State:** Gate decisions and the follow-up profile choices are recorded below; unresolved choices are listed in `FRONTEND_SPEC.md` §12. This blueprint describes architecture and contracts for review; no app code, database, package or account has been created. User-provided public repository: [dr4ken-soul/Sentry](https://github.com/dr4ken-soul/Sentry); the reviewed root contains `assets/` and no application code was observed.
+- **State:** Gate decisions and the follow-up profile choices are recorded below; unresolved choices are listed in `FRONTEND_SPEC.md` §12. This blueprint describes architecture and contracts for review; an implementation now exists in this repository, while production accounts, credentials, external permissions, and durable deployment databases remain gated. User-provided public repository: [dr4ken-soul/Sentry](https://github.com/dr4ken-soul/Sentry).
 - **No execution/custody:** Sentry does not place orders, hold funds or guarantee safety, accuracy or profit. The calling agent/operator decides whether to honor a response.
 
 | Gate | Recorded decision |
@@ -44,7 +44,7 @@ Cloudflare Worker server routes
                └── Optional paid-tier AI provider: explanatory text only
 ```
 
-Sentry owns input validation, policy evaluation, verdict generation, provenance/freshness status, UI, Sentry-native records and API responses. CoinGecko supplies pair candidates only; a Sentry maintainer approves canonical registry entries. CoinGecko prices/volume are not verdict inputs. Centaur is authoritative only for its own source data. Better Auth/Google manage authentication protocol concerns. Cloudflare hosts application runtime and D1. AI output is non-authoritative and never changes policy outcome.
+Sentry owns input validation, policy evaluation, verdict generation, provenance/freshness status, UI, Sentry-native records and API responses. CoinGecko supplies pair candidates only; a Sentry maintainer approves canonical registry entries. CoinGecko prices/volume are not verdict inputs. Centaur is authoritative only for its own source data. Better Auth/Google manage authentication protocol concerns. The repository preserves D1-compatible runtime boundaries, while the currently verified public deployment uses Vercel React Router; production hosting and durable database selection remain gated by account/provider approval. AI output is non-authoritative and never changes policy outcome.
 
 ## 3. Route and navigation architecture
 
@@ -351,7 +351,7 @@ Project-specific source review is targeted, not exhaustive. Review on 2026-12-11
 
 Stop timers/listeners on route change; abort browser requests when safe; guard stale responses with request IDs. Respect Workers CPU/request limits and surface quota exhaustion rather than silently returning a permissive verdict.
 
-## 12. Build milestones (planning only)
+## 12. Build milestones and implementation status
 
 1. Use the approved rule IDs, exact units and evaluation order in §5.2; retain user-entered thresholds with no defaults.
 2. For the hackathon, proceed in isolated synthetic `SAMPLE DATA` mode and use a static sample-only pair set; do not wait for Centaur or connect a pair feed.

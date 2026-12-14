@@ -2,6 +2,8 @@ import { betterAuth } from "better-auth";
 import { DatabaseSync } from "node:sqlite";
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
+import { resolveAuthSecret } from "./auth-secret";
+export { resolveAuthSecret } from "./auth-secret";
 
 export function resolveAuthDatabasePath(env: Record<string, string | undefined> = process.env): string {
   if (env.AUTH_DATABASE_PATH) return env.AUTH_DATABASE_PATH;
@@ -22,7 +24,7 @@ const google = process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET 
 export const auth = betterAuth({
   appName: "Sentry",
   baseURL: process.env.BETTER_AUTH_URL || "http://localhost:3000",
-  secret: process.env.BETTER_AUTH_SECRET || "development-only-secret-change-before-production-000000",
+  secret: resolveAuthSecret(),
   database,
   ...(google ? { socialProviders: { google } } : {}),
   session: {

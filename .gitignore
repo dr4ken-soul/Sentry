@@ -17,3 +17,8 @@ coverage/
 *.tsbuildinfo
 .vercel
 .env*
+
+# OS crash dumps
+core
+core.*
+*.core

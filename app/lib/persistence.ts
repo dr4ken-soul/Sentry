@@ -1,17 +1,18 @@
-import type { EvaluationResult, Policy } from "./types";
+import type { EvaluationResult, Policy, TradeIntent } from "./types";
 import { verifyCredential } from "./credentials";
 
-export interface StoredRun { id: string; ownerId: string; createdAt: string; result: EvaluationResult; }
+export interface StoredRun { id: string; ownerId: string; createdAt: string; result: EvaluationResult; intent?: TradeIntent; policyVersion?: number; fallbackApplied?: string; }
 export interface StoredPolicy { id: string; ownerId: string; createdAt: string; updatedAt: string; policy: Policy; }
 export interface StoredAgent { id: string; ownerId: string; label: string; createdAt: string; revokedAt?: string; credentialHash?: string; }
+export interface RunMetadata { intent?: TradeIntent; policyVersion?: number; fallbackApplied?: string; }
 
 export class InMemoryRepository {
   private runs = new Map<string, StoredRun>();
   private policies = new Map<string, StoredPolicy>();
   private agents = new Map<string, StoredAgent>();
 
-  async createRun(ownerId: string, result: EvaluationResult): Promise<StoredRun> {
-    const record = { id: crypto.randomUUID(), ownerId, createdAt: new Date().toISOString(), result };
+  async createRun(ownerId: string, result: EvaluationResult, metadata: RunMetadata = {}): Promise<StoredRun> {
+    const record = { id: crypto.randomUUID(), ownerId, createdAt: new Date().toISOString(), result, ...metadata };
     this.runs.set(record.id, record); return record;
   }
   async getRun(ownerId: string, id: string) { const row = this.runs.get(id); return row?.ownerId === ownerId ? row : null; }
@@ -19,50 +20,43 @@ export class InMemoryRepository {
   async deleteRun(ownerId: string, id: string) { const row = this.runs.get(id); if (!row || row.ownerId !== ownerId) return false; this.runs.delete(id); return true; }
 
   async createPolicy(ownerId: string, policy: Policy): Promise<StoredPolicy> {
-    const now = new Date().toISOString(); const record = { id: crypto.randomUUID(), ownerId, createdAt: now, updatedAt: now, policy };
-    this.policies.set(record.id, record); return record;
+    const now = new Date().toISOString(); const record = { id: policy.id || crypto.randomUUID(), ownerId, createdAt: now, updatedAt: now, policy }; this.policies.set(record.id, record); return record;
   }
   async listPolicies(ownerId: string) { return [...this.policies.values()].filter(p => p.ownerId === ownerId); }
   async getPolicy(ownerId: string, id: string) { const row = this.policies.get(id); return row?.ownerId === ownerId ? row : null; }
+  async updatePolicy(ownerId: string, id: string, policy: Policy) { const row = this.policies.get(id); if (!row || row.ownerId !== ownerId) return null; const updated = { ...row, updatedAt: new Date().toISOString(), policy: { ...policy, version: row.policy.version + 1 } }; this.policies.set(id, updated); return updated; }
   async deletePolicy(ownerId: string, id: string) { const row = this.policies.get(id); if (!row || row.ownerId !== ownerId) return false; this.policies.delete(id); return true; }
 
-  async createAgent(ownerId: string, label: string): Promise<StoredAgent> {
-    const record = { id: crypto.randomUUID(), ownerId, label, createdAt: new Date().toISOString() }; this.agents.set(record.id, record); return record;
-  }
+  async createAgent(ownerId: string, label: string): Promise<StoredAgent> { const record = { id: crypto.randomUUID(), ownerId, label, createdAt: new Date().toISOString() }; this.agents.set(record.id, record); return record; }
   async listAgents(ownerId: string) { return [...this.agents.values()].filter(a => a.ownerId === ownerId); }
-  async issueCredential(ownerId: string, agentId: string, storedHash: string) {
-    const row = this.agents.get(agentId); if (!row || row.ownerId !== ownerId) throw new Error("Agent not found");
-    row.credentialHash = storedHash; return { plaintext: `sentry_live_${crypto.randomUUID().replaceAll("-", "")}`, storedHash };
-  }
+  async issueCredential(ownerId: string, agentId: string, storedHash: string) { const row = this.agents.get(agentId); if (!row || row.ownerId !== ownerId) throw new Error("Agent not found"); row.credentialHash = storedHash; return { plaintext: `sentry_live_${crypto.randomUUID().replaceAll("-", "")}`, storedHash }; }
   async revokeCredential(ownerId: string, agentId: string) { const row = this.agents.get(agentId); if (!row || row.ownerId !== ownerId) return false; row.credentialHash = undefined; row.revokedAt = new Date().toISOString(); return true; }
   async findAgentByCredential(ownerId: string, hash: string) { return [...this.agents.values()].find(a => a.ownerId === ownerId && !a.revokedAt && a.credentialHash === hash) ?? null; }
   async findOwnerByCredential(raw: string, pepper: string) { for (const agent of this.agents.values()) { if (!agent.credentialHash || agent.revokedAt) continue; if (await verifyCredential(raw, pepper, agent.credentialHash)) return { ownerId: agent.ownerId, agentId: agent.id }; } return null; }
   async findCredentialHash(raw: string, pepper: string) { for (const agent of this.agents.values()) { if (!agent.credentialHash || agent.revokedAt) continue; if (await verifyCredential(raw, pepper, agent.credentialHash)) return agent.credentialHash; } return null; }
+  async deleteAccount(ownerId: string) { const owned = (rows: Map<string, {ownerId:string}>) => { for (const [id,row] of rows) if (row.ownerId === ownerId) rows.delete(id); }; owned(this.runs); owned(this.policies); owned(this.agents); return true; }
 }
 
 const globalRepo = globalThis as unknown as { __sentryRepository?: InMemoryRepository };
 export const repository = globalRepo.__sentryRepository ??= new InMemoryRepository();
 
-
-export interface D1DatabaseLike {
-  prepare(query: string): { bind(...values: unknown[]): D1StatementLike };
-}
+export interface D1DatabaseLike { prepare(query: string): { bind(...values: unknown[]): D1StatementLike }; }
 export interface D1StatementLike { first<T=unknown>(): Promise<T|null>; all<T=unknown>(): Promise<{results:T[]}>; run(): Promise<{success:boolean}>; }
-
-/** Cloudflare D1 implementation of the same owner-scoped persistence contract. */
 export class D1Repository {
   constructor(private db: D1DatabaseLike) {}
-  async createRun(ownerId: string, result: EvaluationResult) { const id=crypto.randomUUID(); const createdAt=new Date().toISOString(); await this.db.prepare("INSERT INTO runs (id,owner_id,result,created_at) VALUES (?,?,?,?)").bind(id,ownerId,JSON.stringify(result),createdAt).run(); return {id,ownerId,createdAt,result}; }
-  async getRun(ownerId: string,id:string){const row=await this.db.prepare("SELECT id,owner_id,created_at,result FROM runs WHERE id=? AND owner_id=?").bind(id,ownerId).first<any>();return row?{id:row.id,ownerId:row.owner_id,createdAt:row.created_at,result:JSON.parse(row.result)}:null;}
-  async listRuns(ownerId:string){const rows=await this.db.prepare("SELECT id,owner_id,created_at,result FROM runs WHERE owner_id=? ORDER BY created_at DESC").bind(ownerId).all<any>();return rows.results.map(r=>({id:r.id,ownerId:r.owner_id,createdAt:r.created_at,result:JSON.parse(r.result)}));}
+  async createRun(ownerId: string, result: EvaluationResult, metadata: RunMetadata = {}) { const id=crypto.randomUUID(); const createdAt=new Date().toISOString(); await this.db.prepare("INSERT INTO runs (id,owner_id,result,intent,policy_version,fallback_applied,created_at) VALUES (?,?,?,?,?,?,?)").bind(id,ownerId,JSON.stringify(result),metadata.intent?JSON.stringify(metadata.intent):null,metadata.policyVersion??null,metadata.fallbackApplied??null,createdAt).run(); return {id,ownerId,createdAt,result,...metadata}; }
+  async getRun(ownerId:string,id:string){const row=await this.db.prepare("SELECT id,owner_id,created_at,result,intent,policy_version,fallback_applied FROM runs WHERE id=? AND owner_id=?").bind(id,ownerId).first<any>();return row?{id:row.id,ownerId:row.owner_id,createdAt:row.created_at,result:JSON.parse(row.result),intent:row.intent?JSON.parse(row.intent):undefined,policyVersion:row.policy_version??undefined,fallbackApplied:row.fallback_applied??undefined}:null;}
+  async listRuns(ownerId:string){const rows=await this.db.prepare("SELECT id,owner_id,created_at,result,intent,policy_version,fallback_applied FROM runs WHERE owner_id=? ORDER BY created_at DESC").bind(ownerId).all<any>();return rows.results.map(r=>({id:r.id,ownerId:r.owner_id,createdAt:r.created_at,result:JSON.parse(r.result),intent:r.intent?JSON.parse(r.intent):undefined,policyVersion:r.policy_version??undefined,fallbackApplied:r.fallback_applied??undefined}));}
   async deleteRun(ownerId:string,id:string){const r=await this.db.prepare("DELETE FROM runs WHERE id=? AND owner_id=?").bind(id,ownerId).run();return r.success;}
   async createPolicy(ownerId:string,policy:Policy){const id=policy.id||crypto.randomUUID();const now=new Date().toISOString();await this.db.prepare("INSERT INTO policies (id,owner_id,name,version,configuration,evidence_fallback,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?)").bind(id,ownerId,policy.name,policy.version,JSON.stringify(policy),policy.evidenceFallback,now,now).run();return{id,ownerId,createdAt:now,updatedAt:now,policy};}
   async listPolicies(ownerId:string){const rows=await this.db.prepare("SELECT id,owner_id,created_at,updated_at,configuration FROM policies WHERE owner_id=? ORDER BY created_at DESC").bind(ownerId).all<any>();return rows.results.map(r=>({id:r.id,ownerId:r.owner_id,createdAt:r.created_at,updatedAt:r.updated_at,policy:JSON.parse(r.configuration)}));}
   async getPolicy(ownerId:string,id:string){const r=await this.db.prepare("SELECT id,owner_id,created_at,updated_at,configuration FROM policies WHERE id=? AND owner_id=?").bind(id,ownerId).first<any>();return r?{id:r.id,ownerId:r.owner_id,createdAt:r.created_at,updatedAt:r.updated_at,policy:JSON.parse(r.configuration)}:null;}
+  async updatePolicy(ownerId:string,id:string,policy:Policy){const current=await this.getPolicy(ownerId,id);if(!current)return null;const next={...policy,version:current.policy.version+1};const r=await this.db.prepare("UPDATE policies SET name=?,version=?,configuration=?,evidence_fallback=?,updated_at=? WHERE id=? AND owner_id=?").bind(next.name,next.version,JSON.stringify(next),next.evidenceFallback,new Date().toISOString(),id,ownerId).run();return r.success?{...current,updatedAt:new Date().toISOString(),policy:next}:null;}
   async deletePolicy(ownerId:string,id:string){const r=await this.db.prepare("DELETE FROM policies WHERE id=? AND owner_id=?").bind(id,ownerId).run();return r.success;}
   async createAgent(ownerId:string,label:string){const id=crypto.randomUUID();const createdAt=new Date().toISOString();await this.db.prepare("INSERT INTO agents (id,owner_id,label,created_at) VALUES (?,?,?,?)").bind(id,ownerId,label,createdAt).run();return{id,ownerId,label,createdAt};}
   async listAgents(ownerId:string){const rows=await this.db.prepare("SELECT id,owner_id,label,created_at,revoked_at FROM agents WHERE owner_id=? ORDER BY created_at DESC").bind(ownerId).all<any>();return rows.results.map(r=>({id:r.id,ownerId:r.owner_id,label:r.label,createdAt:r.created_at,revokedAt:r.revoked_at??undefined}));}
   async issueCredential(ownerId:string,agentId:string,storedHash:string){await this.db.prepare("UPDATE agents SET credential_hash=? WHERE id=? AND owner_id=?").bind(storedHash,agentId,ownerId).run();return{plaintext:"",storedHash};}
   async revokeCredential(ownerId:string,agentId:string){const r=await this.db.prepare("UPDATE agents SET credential_hash=NULL,revoked_at=? WHERE id=? AND owner_id=?").bind(new Date().toISOString(),agentId,ownerId).run();return r.success;}
   async findOwnerByCredential(raw:string,pepper:string){const rows=await this.db.prepare("SELECT owner_id,credential_hash FROM agents WHERE credential_hash IS NOT NULL AND revoked_at IS NULL").bind().all<any>();for(const r of rows.results){if(await verifyCredential(raw,pepper,r.credential_hash))return{ownerId:r.owner_id};}return null;}
+  async deleteAccount(ownerId:string){await this.db.prepare("DELETE FROM runs WHERE owner_id=?").bind(ownerId).run();await this.db.prepare("DELETE FROM policies WHERE owner_id=?").bind(ownerId).run();await this.db.prepare("DELETE FROM agents WHERE owner_id=?").bind(ownerId).run();return true;}
 }

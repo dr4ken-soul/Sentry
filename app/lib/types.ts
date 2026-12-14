@@ -1,7 +1,7 @@
 export type Verdict = "ALLOW" | "HOLD" | "BLOCK";
 export type CheckOutcome = "pass" | "fail" | "unknown" | "not_applicable";
-export type EvidenceState = "present" | "missing" | "unavailable" | "denied" | "partial";
-export type FreshnessState = "fresh" | "stale" | "missing" | "partial" | "unavailable";
+export type EvidenceState = "present" | "missing" | "unavailable" | "denied" | "partial" | "rate_limited" | "incomplete";
+export type FreshnessState = "fresh" | "stale" | "missing" | "partial" | "unavailable" | "denied" | "rate_limited" | "incomplete";
 
 export interface TradeIntent {
   schema: string;

@@ -10,19 +10,61 @@ function decimal(value: string) { if (!DECIMAL.test(value)) throw new Error("Inv
 function cmp(a: string, b: string) { const x=decimal(a), y=decimal(b); return x.whole.length-y.whole.length || x.whole.localeCompare(y.whole) || x.frac.padEnd(y.frac.length,"0").localeCompare(y.frac.padEnd(x.frac.length,"0")); }
 function mul(a: string, b: string) { const x=decimal(a), y=decimal(b); const xa=BigInt(x.whole+x.frac), ya=BigInt(y.whole+y.frac); const scale=x.frac.length+y.frac.length; const v=xa*ya; const s=v.toString().padStart(scale+1,"0"); return `${s.slice(0,-scale)}.${s.slice(-scale)}`.replace(/0+$/,"").replace(/\.$/,""); }
 function ageSeconds(from: string, to: string) { const a=Date.parse(from), b=Date.parse(to); if (!Number.isFinite(a)||!Number.isFinite(b)||b<a) return undefined; return Math.floor((b-a)/1000); }
-export function evaluate(intent: TradeIntent, policy: Policy, evidence: { state: EvidenceState; observedAt?: string }, evaluationTime: string): EvaluationResult {
+function configuredRule(rule: {enabled:boolean}, value: unknown) { return rule.enabled && (value === undefined || value === null || (Array.isArray(value) && value.length === 0)); }
+
+export interface EvaluationContext {
+  version: string;
+  source: "sample fixture" | "Sentry approved registry";
+  reviewedAt: string;
+}
+
+export function evaluate(
+  intent: TradeIntent,
+  policy: Policy,
+  evidence: { state: EvidenceState; observedAt?: string; references?: EvaluationResult["evidence"] },
+  evaluationTime: string,
+  pairRegistry: EvaluationContext = { version: "sample-fixture-v1", source: "sample fixture", reviewedAt: evaluationTime },
+): EvaluationResult {
   const checks: EvaluationResult["checks"]=[]; const symbol=normalizeSymbol(intent.Symbol); const r=policy.rules;
-  const pair=(r.PAIR_ALLOWLIST.enabled && !(r.PAIR_ALLOWLIST.allowedPairs??[]).map(normalizeSymbol).includes(symbol)); checks.push({checkId:"PAIR_ALLOWLIST",outcome:pair?"fail":"pass",reason:pair?`${symbol} is not in the approved pair set`:`${symbol} is in the approved pair set`});
-  const side=r.SIDE_ALLOWLIST.enabled && !(r.SIDE_ALLOWLIST.allowedSides??[]).includes(intent.Side); checks.push({checkId:"SIDE_ALLOWLIST",outcome:side?"fail":"pass",reason:side?"Side is not allowed":"Side is allowed"});
-  const ord=r.ORDER_TYPE_ALLOWLIST.enabled && !(r.ORDER_TYPE_ALLOWLIST.allowedOrderTypes??[]).includes(intent.OrdType); checks.push({checkId:"ORDER_TYPE_ALLOWLIST",outcome:ord?"fail":"pass",reason:ord?"Order type is not allowed":"Order type is allowed"});
-  const qty=r.MAX_BASE_QTY.enabled && r.MAX_BASE_QTY.maxBaseQty ? cmp(intent.OrderQty,r.MAX_BASE_QTY.maxBaseQty)>0 : false; checks.push({checkId:"MAX_BASE_QTY",outcome:r.MAX_BASE_QTY.enabled?(qty?"fail":"pass"):"not_applicable",reason:r.MAX_BASE_QTY.enabled?(qty?"OrderQty exceeds the configured maximum":"OrderQty is within the configured maximum"):"Rule is not enabled"});
-  let notional: string|undefined; if(intent.OrdType==="2"&&intent.Price) notional=mul(intent.OrderQty,intent.Price); const cap=r.MAX_LIMIT_NOTIONAL.enabled&&r.MAX_LIMIT_NOTIONAL.maxLimitNotional&&notional?cmp(notional,r.MAX_LIMIT_NOTIONAL.maxLimitNotional)>0:false; checks.push({checkId:"MAX_LIMIT_NOTIONAL",outcome:!r.MAX_LIMIT_NOTIONAL.enabled||intent.OrdType!=="2"?"not_applicable":cap?"fail":"pass",reason:intent.OrdType!=="2"?"Not applicable to market orders":!r.MAX_LIMIT_NOTIONAL.enabled?"Rule is not enabled":cap?`Limit notional ${notional} exceeds the configured cap`:`Limit notional ${notional} is within the configured cap`});
-  let freshness: EvaluationResult["freshness"]={state:evidence.state==="present"?"missing":evidence.state==="partial"?"partial":evidence.state==="denied"?"unavailable":evidence.state};
-  if(r.CENTAUR_EVIDENCE_MAX_AGE.enabled&&r.CENTAUR_EVIDENCE_MAX_AGE.maxAgeSeconds) { const age=evidence.observedAt?ageSeconds(evidence.observedAt,evaluationTime):undefined; if(age===undefined) freshness={state:"missing",fallbackApplied:policy.evidenceFallback}; else freshness={state:age<=r.CENTAUR_EVIDENCE_MAX_AGE.maxAgeSeconds?"fresh":"stale",observedAt:evidence.observedAt,ageSeconds:age,maxAgeApplied:r.CENTAUR_EVIDENCE_MAX_AGE.maxAgeSeconds,...((age>r.CENTAUR_EVIDENCE_MAX_AGE.maxAgeSeconds)?{fallbackApplied:policy.evidenceFallback}:{})}; }
-  if(r.CENTAUR_EVIDENCE_REQUIRED.enabled&&evidence.state!=="present") freshness={...freshness,fallbackApplied:policy.evidenceFallback};
-  if(r.CENTAUR_EVIDENCE_REQUIRED.enabled&&evidence.state==="present"&&freshness.state!=="fresh"&&freshness.fallbackApplied===undefined) freshness={...freshness,fallbackApplied:policy.evidenceFallback};
-  checks.push({checkId:"CENTAUR_EVIDENCE_REQUIRED",outcome:!r.CENTAUR_EVIDENCE_REQUIRED.enabled?"not_applicable":evidence.state==="present"||policy.evidenceFallback==="ALLOW"?"pass":"unknown",reason:!r.CENTAUR_EVIDENCE_REQUIRED.enabled?"Rule is not enabled":evidence.state==="present"?"Required evidence is present":"Required evidence is unresolved; fallback applied"});
-  checks.push({checkId:"CENTAUR_EVIDENCE_MAX_AGE",outcome:!r.CENTAUR_EVIDENCE_MAX_AGE.enabled?"not_applicable":freshness.state==="fresh"||policy.evidenceFallback==="ALLOW"?"pass":"unknown",reason:!r.CENTAUR_EVIDENCE_MAX_AGE.enabled?"Rule is not enabled":freshness.state==="fresh"?"Evidence age is within the configured maximum":freshness.state==="stale"?"Evidence is stale; fallback applied":"Evidence age is unknown; fallback applied"});
-  let verdict:Verdict="ALLOW"; if(checks.some(c=>c.outcome==="fail")) verdict="BLOCK"; else if(checks.some(c=>c.outcome==="unknown")||freshness.fallbackApplied==="HOLD") verdict="HOLD"; else if(freshness.fallbackApplied==="BLOCK") verdict="BLOCK";
-  return {runId:crypto.randomUUID(),verdict,checks,freshness,evidence:evidence.state==="present"?[{sourceType:"SAMPLE DATA",sourceAt:evidence.observedAt,attribution:"Synthetic Sentry fixture"}]:[],explanation:{status:"not_requested"},pairRegistry:{version:"sample-fixture-v1",source:"sample fixture",reviewedAt:evaluationTime}};
+  const pairRule=r.PAIR_ALLOWLIST;
+  const pairMissing=configuredRule(pairRule,pairRule.allowedPairs);
+  const pair=!pairRule.enabled?"not_applicable":pairMissing?"unknown":!(pairRule.allowedPairs??[]).map(normalizeSymbol).includes(symbol)?"fail":"pass";
+  checks.push({checkId:"PAIR_ALLOWLIST",outcome:pair,reason:pairRule.enabled?(pairMissing?"Pair allowlist has no configured pairs":pair==="fail"?`${symbol} is not in the approved pair set`:`${symbol} is in the approved pair set`):"Rule is not enabled"});
+  const sideRule=r.SIDE_ALLOWLIST, sideMissing=configuredRule(sideRule,sideRule.allowedSides);
+  const side=!sideRule.enabled?"not_applicable":sideMissing?"unknown":!(sideRule.allowedSides??[]).includes(intent.Side)?"fail":"pass";
+  checks.push({checkId:"SIDE_ALLOWLIST",outcome:side,reason:sideRule.enabled?(sideMissing?"Side allowlist has no configured sides":side==="fail"?"Side is not allowed":"Side is allowed"):"Rule is not enabled"});
+  const ordRule=r.ORDER_TYPE_ALLOWLIST, ordMissing=configuredRule(ordRule,ordRule.allowedOrderTypes);
+  const ord=!ordRule.enabled?"not_applicable":ordMissing?"unknown":!(ordRule.allowedOrderTypes??[]).includes(intent.OrdType)?"fail":"pass";
+  checks.push({checkId:"ORDER_TYPE_ALLOWLIST",outcome:ord,reason:ordRule.enabled?(ordMissing?"Order type allowlist has no configured order types":ord==="fail"?"Order type is not allowed":"Order type is allowed"):"Rule is not enabled"});
+  const qtyRule=r.MAX_BASE_QTY, qtyMissing=configuredRule(qtyRule,qtyRule.maxBaseQty);
+  const qty=qtyRule.enabled&&!qtyMissing&&cmp(intent.OrderQty,qtyRule.maxBaseQty!)>0;
+  checks.push({checkId:"MAX_BASE_QTY",outcome:!qtyRule.enabled?"not_applicable":qtyMissing?"unknown":qty?"fail":"pass",reason:!qtyRule.enabled?"Rule is not enabled":qtyMissing?"Maximum base quantity is not configured":qty?"OrderQty exceeds the configured maximum":"OrderQty is within the configured maximum"});
+  let notional: string|undefined; if(intent.OrdType==="2"&&intent.Price) notional=mul(intent.OrderQty,intent.Price);
+  const notionalRule=r.MAX_LIMIT_NOTIONAL, notionalMissing=configuredRule(notionalRule,notionalRule.maxLimitNotional);
+  const cap=notionalRule.enabled&&intent.OrdType==="2"&&!notionalMissing&&notional?cmp(notional,notionalRule.maxLimitNotional!)>0:false;
+  checks.push({checkId:"MAX_LIMIT_NOTIONAL",outcome:!notionalRule.enabled||intent.OrdType!=="2"?"not_applicable":notionalMissing?"unknown":cap?"fail":"pass",reason:intent.OrdType!=="2"?"Not applicable to market orders":!notionalRule.enabled?"Rule is not enabled":notionalMissing?"Maximum limit notional is not configured":cap?`Limit notional ${notional} exceeds the configured cap`:`Limit notional ${notional} is within the configured cap`});
+
+  let freshness: EvaluationResult["freshness"]={state:evidence.state==="present"?"missing":evidence.state};
+  if(r.CENTAUR_EVIDENCE_MAX_AGE.enabled&&r.CENTAUR_EVIDENCE_MAX_AGE.maxAgeSeconds) {
+    const age=evidence.observedAt?ageSeconds(evidence.observedAt,evaluationTime):undefined;
+    freshness=age===undefined?{state:"missing"}:{state:age<=r.CENTAUR_EVIDENCE_MAX_AGE.maxAgeSeconds?"fresh":"stale",observedAt:evidence.observedAt,ageSeconds:age,maxAgeApplied:r.CENTAUR_EVIDENCE_MAX_AGE.maxAgeSeconds};
+  }
+  let fallbackApplied: Verdict|undefined;
+  if(r.CENTAUR_EVIDENCE_REQUIRED.enabled&&evidence.state!=="present") fallbackApplied=policy.evidenceFallback;
+  if(r.CENTAUR_EVIDENCE_MAX_AGE.enabled&&!r.CENTAUR_EVIDENCE_MAX_AGE.maxAgeSeconds) fallbackApplied=policy.evidenceFallback;
+  else if(r.CENTAUR_EVIDENCE_MAX_AGE.enabled&&(freshness.state==="stale"||freshness.state==="missing")) fallbackApplied=policy.evidenceFallback;
+  if(fallbackApplied) freshness={...freshness,fallbackApplied};
+
+  const requiredOutcome=!r.CENTAUR_EVIDENCE_REQUIRED.enabled?"not_applicable":evidence.state==="present"?"pass":"unknown";
+  checks.push({checkId:"CENTAUR_EVIDENCE_REQUIRED",outcome:requiredOutcome,reason:!r.CENTAUR_EVIDENCE_REQUIRED.enabled?"Rule is not enabled":evidence.state==="present"?"Required evidence is present":"Required evidence is unresolved; fallback applied"});
+  const ageOutcome=!r.CENTAUR_EVIDENCE_MAX_AGE.enabled?"not_applicable":!r.CENTAUR_EVIDENCE_MAX_AGE.maxAgeSeconds?"unknown":freshness.state==="fresh"?"pass":"unknown";
+  checks.push({checkId:"CENTAUR_EVIDENCE_MAX_AGE",outcome:ageOutcome,reason:!r.CENTAUR_EVIDENCE_MAX_AGE.enabled?"Rule is not enabled":!r.CENTAUR_EVIDENCE_MAX_AGE.maxAgeSeconds?"Maximum evidence age is not configured":freshness.state==="fresh"?"Evidence age is within the configured maximum":freshness.state==="stale"?"Evidence is stale; fallback applied":"Evidence age is unknown; fallback applied"});
+
+  let verdict:Verdict="ALLOW";
+  if(checks.some(c=>c.outcome==="fail")) verdict="BLOCK";
+  else if(fallbackApplied==="BLOCK") verdict="BLOCK";
+  else if(fallbackApplied==="HOLD") verdict="HOLD";
+  else if(fallbackApplied==="ALLOW") { const nonEvidenceUnknown=checks.some(c=>c.outcome==="unknown"&&c.checkId!=="CENTAUR_EVIDENCE_REQUIRED"&&c.checkId!=="CENTAUR_EVIDENCE_MAX_AGE"); verdict=nonEvidenceUnknown?"HOLD":"ALLOW"; }
+  else if(checks.some(c=>c.outcome==="unknown")) verdict="HOLD";
+  return {runId:crypto.randomUUID(),verdict,checks,freshness,evidence:evidence.references??(evidence.state==="present"?[{sourceType:"SAMPLE DATA",sourceAt:evidence.observedAt,attribution:"Synthetic Sentry fixture"}]:[]),explanation:{status:"not_requested"},pairRegistry};
 }
