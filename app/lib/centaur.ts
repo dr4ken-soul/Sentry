@@ -15,6 +15,14 @@
  */
 import { CentaurClient, CentaurError, type CentaurEvent, type CentaurMessage, type CentaurPosition } from "./centaur-client";
 
+/**
+ * Default cursor-page budget for one evidence read.
+ *
+ * 25 pages x 200 rows is 5000 events per read, using 25 of the documented
+ * 1000 hourly requests. Raise it only with the hourly allowance in mind.
+ */
+export const DEFAULT_MAX_PAGES = 25;
+
 export type CentaurEvidence = {
   state: "present" | "missing" | "unavailable" | "denied" | "partial" | "rate_limited" | "incomplete";
   observedAt?: string;
@@ -27,7 +35,13 @@ export interface CentaurAdapterOptions {
   fetchImpl?: typeof fetch;
   /** Optional asset reference (for example `BTC`) used to scope the evidence read. */
   assetRef?: string;
-  /** Maximum cursor pages read per endpoint. */
+  /**
+   * Maximum cursor pages read per endpoint.
+   *
+   * Centaur allows 1000 requests per API key per rolling hour. Each cursor
+   * page is one request, so the default of 25 pages stays well inside that
+   * allowance while reading far more of the feed than the original cap of 5.
+   */
   maxPages?: number;
 }
 
@@ -70,7 +84,7 @@ function stateForError(error: unknown): CentaurEvidence["state"] {
 export async function resolveCentaurEvidence(options: CentaurAdapterOptions): Promise<CentaurEvidence> {
   if (!options.liveEnabled || !options.apiKey) return { state: "unavailable" };
 
-  const maxPages = options.maxPages ?? 5;
+  const maxPages = options.maxPages ?? DEFAULT_MAX_PAGES;
   const client = new CentaurClient({
     apiKey: options.apiKey,
     fetchImpl: options.fetchImpl,
@@ -157,11 +171,11 @@ export async function resolveCentaurEvidence(options: CentaurAdapterOptions): Pr
 /** Convenience helper for callers that need the raw position view. */
 export async function resolveCentaurPositions(options: CentaurAdapterOptions): Promise<{ state: CentaurEvidence["state"]; positions: CentaurPosition[] }> {
   if (!options.liveEnabled || !options.apiKey) return { state: "unavailable", positions: [] };
-  const client = new CentaurClient({ apiKey: options.apiKey, fetchImpl: options.fetchImpl, maxPages: options.maxPages ?? 5 });
+  const client = new CentaurClient({ apiKey: options.apiKey, fetchImpl: options.fetchImpl, maxPages: options.maxPages ?? DEFAULT_MAX_PAGES });
   try {
     const page = await client.listAllOpenPositions(
       { assetRefs: options.assetRef ? [options.assetRef] : undefined },
-      { maxPages: options.maxPages ?? 5 },
+      { maxPages: options.maxPages ?? DEFAULT_MAX_PAGES },
     );
     return { state: page.items.length ? "present" : "missing", positions: page.items };
   } catch (error) {

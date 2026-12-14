@@ -10,7 +10,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "lint": "eslint . --max-warnings=0",
-    "db:migrate": "node --experimental-strip-types --input-type=module -e \"import { Pool } from 'pg'; import { runMigrations, postgresMigrations } from './app/lib/migrations.ts'; const url = process.env.DATABASE_URL_UNPOOLED || process.env.DATABASE_URL; if (!url) throw new Error('DATABASE_URL_UNPOOLED or DATABASE_URL is required'); const pool = new Pool({ connectionString: url, max: 1, ssl: { rejectUnauthorized: false } }); await runMigrations(pool, postgresMigrations); await pool.end();\""
+    "db:migrate": "node --experimental-strip-types scripts/db-migrate.mjs"
   },
   "dependencies": {
     "@react-router/node": "^7.18.7",

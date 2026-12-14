@@ -65,7 +65,7 @@ These were researched against the vendors' own documentation and are implemented
 - Forward-only cursor pagination; advance with `data.meta.nextCursor` while `data.meta.hasMore`. No page numbers, no offset.
 - Evidence is read from `GET /v2/events` and hydrated through `GET /v2/messages`; the link between them is the event's `messageId` (the opaque Source Message ID). `GET /v2/positions/open` gives current positions; `GET /v2/assets?search=<symbol>` resolves an asset id.
 - There is **no** documented `/v1/evidence` endpoint. Never invent one.
-- 1000 requests per API key per rolling hour; exhaustion is HTTP 429 / `RATE_LIMITED`.
+- 1000 requests per API key per rolling hour; exhaustion is HTTP 429 / `RATE_LIMITED`. One evidence read walks at most 25 cursor pages (25 of the 1000 hourly requests, up to 5000 events) and reports the truthful `partial` state when it reaches that cap.
 - Attribution is structural: `source.platform`, `source.identity.displayName`/`handle`, `source.preview.url` and `source.preview.writtenAt`. There is no generic `attribution` field in the provider schema, so Sentry derives the label it displays.
 - Implementation: `app/lib/centaur-client.ts`, `app/lib/centaur.ts`. Research record: `.research/centaur-contract.md`.
 
@@ -77,9 +77,16 @@ These were researched against the vendors' own documentation and are implemented
 - Commercial use requires a paid plan and visible CoinGecko attribution. The importer stays off until `COINGECKO_TERMS_ACCEPTED=true`.
 - Implementation: `app/lib/coingecko-client.ts`, `app/lib/pair-registry.ts`. Research record: `.research/coingecko-contract.md`.
 
+### Google OAuth publishing status
+
+- The consent screen must be **External** and **published to "In production"** (the **Publish app** button), not left in Testing.
+- While the app is in Testing, only users on the test-user allowlist can sign in, authorisations expire after seven days, and a 100-user cap applies.
+- Once published, any Google account can sign in. Sentry requests only the basic identity scopes `openid`, `email` and `profile`, so no sensitive or restricted scope verification is required. Publishing without brand verification is allowed; the consequence is that the app name and logo are not shown on the consent screen and users see an "unverified app" notice.
+- Do not add Google accounts to a test-user list for a production sign-up flow. If sign-in is blocked for a user, the cause is the publishing status, not the application code.
+
 ### Durable persistence
 
-- The deployed runtime is Vercel React Router (Node serverless). Durable storage is managed Postgres (Neon via the Vercel Marketplace), reached through `DATABASE_URL` (pooled) and optionally `DATABASE_URL_UNPOOLED` (direct).
+- The deployed runtime is Vercel React Router (Node serverless). Durable storage is **Supabase Postgres** (operator decision, 2026-12-14), reached through `DATABASE_URL` (the Supabase transaction pooler on port 6543) and `DATABASE_URL_UNPOOLED` (the session-mode URL on port 5432, required for migrations). The pool is capped at one connection, SSL is always on, and server-side prepared statements are disabled because the transaction pooler is PgBouncer in transaction mode. `npm run db:migrate` refuses to run through port 6543.
 - Better Auth runs against the same database through the Kysely Postgres dialect, so accounts and sessions survive a cold start. Without `DATABASE_URL` the app falls back to local SQLite and bootstraps its schema on boot.
 - The D1 migrations and repository boundary stay D1-compatible for a Workers deployment, but D1 is not the primary Vercel database. D1 Time Travel is 7 days on Workers Free and 30 days on Workers Paid; Cloudflare does not publicly document immediate row-level erasure from history or a precise backup purge timestamp after deletion, so the app must not claim that provider-side erasure has already happened.
 - Implementation: `app/lib/postgres-repository.ts`, `app/lib/migrations.ts`, `app/lib/database-url.ts`, `app/lib/auth-postgres.server.ts`. Research record: `.research/persistence-contract.md`.

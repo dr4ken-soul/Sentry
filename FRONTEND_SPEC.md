@@ -365,7 +365,7 @@ Use the supplied `assets/hero-image.jpg` at its existing 16:9 framing without al
 
 ### 12b. External gates (credentials, permissions, operator actions)
 
-- Google OAuth requires `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` plus a registered OAuth client whose authorized redirect URI is `<origin>/auth/callback/google`. The application side is complete and the provider is enabled automatically once both values are present.
+- Google OAuth requires `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` plus a registered OAuth client whose authorized redirect URI is `<origin>/auth/callback/google`. The application side is complete and the provider is enabled automatically once both values are present. The consent screen must also be **published to "In production"**: while it is in Testing, only accounts on the test-user allowlist can sign in. Once published, any Google account can sign up normally, because Sentry requests only the basic identity scopes `openid`, `email` and `profile`.
 - Live Centaur mode requires `CENTAUR_API_KEY` and `CENTAUR_LIVE_ENABLED=true`, plus Centaur's written permission and an agreed Order Form. The full v2 contract is implemented in `app/lib/centaur-client.ts`.
 - The CoinGecko importer requires `COINGECKO_API_KEY`, `COINGECKO_IMPORTER_ENABLED=true`, and `COINGECKO_TERMS_ACCEPTED=true` recording acceptance of CoinGecko's commercial terms. A paid plan and visible CoinGecko attribution are required for customer-facing use.
 - Durable persistence requires `DATABASE_URL` for the managed Postgres database (pooled) and optionally `DATABASE_URL_UNPOOLED` for migrations. The schema is applied automatically and idempotently on boot.

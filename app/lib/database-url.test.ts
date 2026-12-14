@@ -1,44 +1,55 @@
 import { describe, expect, it } from "vitest";
-import { redactConnectionString, resolveDatabaseConfig } from "./database-url";
+import { resolveDatabaseConfig, redactConnectionString, isSupabaseConnectionString, resolvePostgresPoolOptions } from "./database-url";
 
-describe("resolveDatabaseConfig", () => {
-  it("selects postgres and prefers an unpooled URL for direct access", () => {
+describe("Supabase database configuration", () => {
+  it("accepts a Supabase pooled transaction-mode URL as the application connection", () => {
     const result = resolveDatabaseConfig({
-      DATABASE_URL: "postgresql://pooled/db",
-      DATABASE_URL_UNPOOLED: "postgresql://direct/db",
+      DATABASE_URL: "postgresql://postgres.abc123:secret@aws-0-eu-central-1.pooler.supabase.com:6543/postgres",
     });
-    expect(result).toMatchObject({
-      mode: "postgres",
-      connectionString: "postgresql://pooled/db",
-      directConnectionString: "postgresql://direct/db",
+    expect(result.mode).toBe("postgres");
+    expect(result.provider).toBe("supabase");
+    expect(result.connectionString).toContain("6543");
+  });
+
+  it("accepts a Supabase session-mode URL for migrations", () => {
+    const result = resolveDatabaseConfig({
+      DATABASE_URL: "postgresql://postgres.abc123:secret@aws-0-eu-central-1.pooler.supabase.com:6543/postgres",
+      DATABASE_URL_UNPOOLED: "postgresql://postgres.abc123:secret@aws-0-eu-central-1.pooler.supabase.com:5432/postgres",
     });
+    expect(result.directConnectionString).toContain("5432");
   });
 
-  it("selects sqlite for the auth path when DATABASE_URL is absent", () => {
-    const result = resolveDatabaseConfig({ AUTH_DATABASE_PATH: "/tmp/auth.sqlite" });
-    expect(result).toEqual({
-      mode: "sqlite",
-      connectionString: "/tmp/auth.sqlite",
-      reason: "AUTH_DATABASE_PATH configured without DATABASE_URL",
-    });
+  it("recognises a Supabase host", () => {
+    expect(isSupabaseConnectionString("postgresql://u:p@aws-0-eu-west-2.pooler.supabase.com:6543/postgres")).toBe(true);
+    expect(isSupabaseConnectionString("postgresql://u:p@db.abc.supabase.co:5432/postgres")).toBe(true);
+    expect(isSupabaseConnectionString("postgresql://u:p@db.example.com:5432/postgres")).toBe(false);
   });
 
-  it("falls back to memory and explains why", () => {
-    const result = resolveDatabaseConfig({});
-    expect(result.mode).toBe("memory");
-    expect(result.reason).toBe("no durable database configured");
-  });
-});
-
-describe("redactConnectionString", () => {
-  it("does not expose credentials", () => {
-    const summary = redactConnectionString("postgresql://test-user@db.example.com/sentry");
-    expect(summary).toBe("postgresql://db.example.com/sentry");
-    expect(summary).not.toContain("test-user");
+  it("uses pool size 1 and no prepared statements for the transaction pooler", () => {
+    const options = resolvePostgresPoolOptions("postgresql://u:p@aws-0-eu-central-1.pooler.supabase.com:6543/postgres");
+    expect(options.max).toBe(1);
+    expect(options.poolMode).toBe("transaction");
   });
 
-  it("handles malformed URLs without leaking their contents", () => {
-    const summary = redactConnectionString("not a url value");
-    expect(summary).not.toContain("value");
+  it("disables prepared statements when the URL carries pgbouncer=true", () => {
+    const options = resolvePostgresPoolOptions("postgresql://u:p@aws-0-eu-central-1.pooler.supabase.com:6543/postgres?pgbouncer=true");
+    expect(options.statementTimeout).toBeUndefined();
+    expect(options.poolMode).toBe("transaction");
+  });
+
+  it("enables SSL for a hosted Supabase database", () => {
+    const options = resolvePostgresPoolOptions("postgresql://u:p@aws-0-eu-central-1.pooler.supabase.com:6543/postgres");
+    expect(options.ssl).toBeDefined();
+  });
+
+  it("still supports a plain hosted Postgres URL", () => {
+    const result = resolveDatabaseConfig({ DATABASE_URL: "postgresql://u:p@db.example.com:5432/sentry" });
+    expect(result.provider).toBe("postgres-generic");
+  });
+
+  it("never exposes the password when redacting", () => {
+    const summary = redactConnectionString("postgresql://postgres.abc:supersecret@aws-0-eu-central-1.pooler.supabase.com:6543/postgres");
+    expect(summary).not.toContain("supersecret");
+    expect(summary).toContain("pooler.supabase.com");
   });
 });

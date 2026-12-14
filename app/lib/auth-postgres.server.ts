@@ -4,7 +4,7 @@ import { Kysely, PostgresDialect } from "kysely";
 import pg from "pg";
 import { resolveAuthSecret } from "./auth-secret";
 import { AUTH_BASE_PATH } from "./auth-base";
-import { resolveDatabaseConfig } from "./database-url";
+import { resolveDatabaseConfig, resolvePostgresPoolOptions } from "./database-url";
 
 /**
  * Durable Better Auth storage backed by Postgres.
@@ -14,13 +14,16 @@ import { resolveDatabaseConfig } from "./database-url";
  * checks and migrations.
  */
 export function createPostgresAuth(connectionString: string) {
+  const options = resolvePostgresPoolOptions(connectionString);
   const pool = new pg.Pool({
     connectionString,
-    max: 1,
+    max: options.max,
     idleTimeoutMillis: 10_000,
     connectionTimeoutMillis: 10_000,
-    ssl: connectionString.includes("localhost") ? undefined : { rejectUnauthorized: false },
-  });
+    ...(options.ssl ? { ssl: options.ssl } : {}),
+    // PgBouncer in transaction mode cannot keep a server-side prepared statement open.
+    ...(options.poolMode === "transaction" ? { options: "-c statement_cache_mode=never" } : {}),
+  } as never);
   const db = new Kysely<any>({ dialect: new PostgresDialect({ pool }) });
 
   const google = process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET ? {

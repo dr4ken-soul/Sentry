@@ -1,6 +1,7 @@
 import { Pool } from "pg";
 import type { EvaluationResult, Policy, TradeIntent } from "./types";
 import { verifyCredential } from "./credentials";
+import { resolvePostgresPoolOptions } from "./database-url";
 import type { PairCandidate, PairCandidateStatus } from "./pair-registry";
 import { postgresMigrations } from "./migrations";
 export { resolveAuthDatabaseTarget } from "./database-url";
@@ -37,7 +38,16 @@ export class PostgresRepository {
   private getPool(): PostgresPool {
     if (!this.pool) {
       // Lazy import keeps importing this module free of DB connections and works in bundled Node functions.
-      this.pool = new Pool({ connectionString: this.connectionString, max: 1, ssl: { rejectUnauthorized: false } }) as unknown as PostgresPool;
+      // Supabase's transaction pooler needs a single connection and no server-side
+      // prepared statements; the resolved options encode that per provider.
+      const options = resolvePostgresPoolOptions(this.connectionString);
+      this.pool = new Pool({
+        connectionString: this.connectionString,
+        max: options.max,
+        ...(options.ssl ? { ssl: options.ssl } : {}),
+        // PgBouncer in transaction mode cannot keep a server-side prepared statement open.
+        ...(options.poolMode === "transaction" ? { options: "-c statement_cache_mode=never" } : {}),
+      } as never) as unknown as PostgresPool;
     }
     return this.pool;
   }
