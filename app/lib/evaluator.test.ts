@@ -31,36 +31,38 @@ const basePolicy: Policy = {
   },
 };
 
+const registry = { version: "test-registry-v1", source: "Sentry approved registry" as const, reviewedAt: "2026-12-13T12:00:00.000Z" };
+
 describe("deterministic evaluator", () => {
   it("allows a valid limit order", () => {
-    const result = evaluate(intent, basePolicy, { state: "missing" }, "2026-12-13T12:00:01.000Z");
+    const result = evaluate(intent, basePolicy, { state: "missing" }, "2026-12-13T12:00:01.000Z", registry);
     expect(result.verdict).toBe("ALLOW");
     expect(result.checks.map(c => c.checkId)).toEqual(["PAIR_ALLOWLIST", "SIDE_ALLOWLIST", "ORDER_TYPE_ALLOWLIST", "MAX_BASE_QTY", "MAX_LIMIT_NOTIONAL", "CENTAUR_EVIDENCE_REQUIRED", "CENTAUR_EVIDENCE_MAX_AGE"]);
   });
 
   it("blocks a pair outside the allowlist", () => {
-    const result = evaluate({ ...intent, Symbol: "ETH/USD" }, basePolicy, { state: "missing" }, "2026-12-13T12:00:01.000Z");
+    const result = evaluate({ ...intent, Symbol: "ETH/USD" }, basePolicy, { state: "missing" }, "2026-12-13T12:00:01.000Z", registry);
     expect(result.verdict).toBe("BLOCK");
     expect(result.checks[0].outcome).toBe("fail");
   });
 
   it("uses evidence fallback when required evidence is missing", () => {
     const policy = { ...basePolicy, rules: { ...basePolicy.rules, CENTAUR_EVIDENCE_REQUIRED: { enabled: true } } };
-    const result = evaluate(intent, policy, { state: "missing" }, "2026-12-13T12:00:01.000Z");
+    const result = evaluate(intent, policy, { state: "missing" }, "2026-12-13T12:00:01.000Z", registry);
     expect(result.verdict).toBe("HOLD");
     expect(result.freshness.fallbackApplied).toBe("HOLD");
   });
 
   it("treats stale evidence at the exact boundary as fresh", () => {
     const policy = { ...basePolicy, rules: { ...basePolicy.rules, CENTAUR_EVIDENCE_REQUIRED: { enabled: true }, CENTAUR_EVIDENCE_MAX_AGE: { enabled: true, maxAgeSeconds: 60 } } };
-    const result = evaluate(intent, policy, { state: "present", observedAt: "2026-12-13T11:59:01.000Z" }, "2026-12-13T12:00:01.000Z");
+    const result = evaluate(intent, policy, { state: "present", observedAt: "2026-12-13T11:59:01.000Z" }, "2026-12-13T12:00:01.000Z", registry);
     expect(result.freshness.state).toBe("fresh");
     expect(result.verdict).toBe("ALLOW");
   });
 
   it("treats missing evidence age as unknown and applies fallback", () => {
     const policy = { ...basePolicy, rules: { ...basePolicy.rules, CENTAUR_EVIDENCE_REQUIRED: { enabled: true }, CENTAUR_EVIDENCE_MAX_AGE: { enabled: true, maxAgeSeconds: 60 } } };
-    const result = evaluate(intent, policy, { state: "present" }, "2026-12-13T12:00:01.000Z");
+    const result = evaluate(intent, policy, { state: "present" }, "2026-12-13T12:00:01.000Z", registry);
     expect(result.freshness.state).toBe("missing");
     expect(result.verdict).toBe("HOLD");
   });

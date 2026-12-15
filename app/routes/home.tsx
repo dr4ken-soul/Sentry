@@ -1,6 +1,7 @@
 import { Form, useActionData, useLoaderData, useNavigation, Link } from "react-router";
 import type { Route } from "./+types/home";
 import type { EvaluationResult, TradeIntent } from "~/lib/types";
+import { samplePolicy } from "~/lib/policy";
 import { deriveLiveCentaurState } from "~/components/landing/live-state";
 
 const demo: TradeIntent = {
@@ -24,7 +25,7 @@ export async function loader(_: Route.LoaderArgs) {
     OPERATOR_LEGAL_ADDRESS: process.env.OPERATOR_LEGAL_ADDRESS,
     CENTAUR_API_KEY: process.env.CENTAUR_API_KEY,
     CENTAUR_LIVE_ENABLED: process.env.CENTAUR_LIVE_ENABLED,
-  });
+  }, samplePolicy);
 }
 
 type LandingActionData = {
@@ -38,10 +39,18 @@ type LandingActionData = {
 export async function action({ request }: Route.ActionArgs) {
   const contentType = request.headers.get("content-type") ?? "";
   const body = contentType.includes("application/json")
-    ? await request.json() as { intent?: unknown; branch?: unknown }
+    ? await request.json() as { intent?: unknown; branch?: unknown; policyId?: unknown }
     : Object.fromEntries(await (await request.formData()).entries());
   const intent = typeof body.intent === "string" ? JSON.parse(body.intent) : body.intent ?? demo;
   const branch = body.branch === "live" ? "live" : "sample";
+  const policyId = typeof body.policyId === "string" ? body.policyId : samplePolicy.id;
+  if (policyId !== samplePolicy.id) {
+    return Response.json({
+      branch,
+      sourceStatus: "unavailable",
+      reason: "The selected policy is not available to this caller.",
+    } satisfies LandingActionData, { status: 403 });
+  }
 
   if (branch === "live") {
     const liveState = deriveLiveCentaurState({
@@ -51,7 +60,7 @@ export async function action({ request }: Route.ActionArgs) {
       OPERATOR_LEGAL_NAME: process.env.OPERATOR_LEGAL_NAME,
       PRIVACY_CONTACT_EMAIL: process.env.PRIVACY_CONTACT_EMAIL,
       OPERATOR_LEGAL_ADDRESS: process.env.OPERATOR_LEGAL_ADDRESS,
-    });
+    }, samplePolicy);
     if (!liveState.available) {
       return Response.json({
         branch: "live",
@@ -66,7 +75,7 @@ export async function action({ request }: Route.ActionArgs) {
   const response = await fetch(new URL(request.url).origin + endpoint, {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ intent }),
+    body: JSON.stringify({ intent, policyId }),
   });
   const data = await response.json();
   if (!response.ok) {
@@ -74,7 +83,7 @@ export async function action({ request }: Route.ActionArgs) {
       branch,
       sourceStatus: data.sourceStatus ?? "unavailable",
       reason: data.reason ?? data.error ?? "Check failed",
-      fallbackApplied: data.freshness?.fallbackApplied ?? "HOLD",
+      fallbackApplied: data.freshness?.fallbackApplied ?? samplePolicy.evidenceFallback,
     } satisfies LandingActionData, { status: response.status });
   }
   return Response.json({ branch, result: data } satisfies LandingActionData);
@@ -119,6 +128,7 @@ export default function Home() {
           </div>
           <Form method="post">
             <input type="hidden" name="branch" value="sample" />
+            <input type="hidden" name="policyId" value={samplePolicy.id} />
             <input type="hidden" name="intent" value={JSON.stringify(demo)} />
             <button className="btn" disabled={nav.state !== "idle"}>{nav.state !== "idle" ? "Checking" : "Run sample check"}</button>
           </Form>
@@ -144,6 +154,7 @@ export default function Home() {
           </div>
           <Form method="post">
             <input type="hidden" name="branch" value="live" />
+            <input type="hidden" name="policyId" value={samplePolicy.id} />
             <input type="hidden" name="intent" value={JSON.stringify(demo)} />
             <button className="btn" disabled={nav.state !== "idle"}>{nav.state !== "idle" ? "Checking" : "Run live check"}</button>
           </Form>

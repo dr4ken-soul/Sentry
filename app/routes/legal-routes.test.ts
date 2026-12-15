@@ -3,11 +3,44 @@ import { readFile } from "node:fs/promises";
 import { legalLinksConfiguration } from "~/components/LegalLinks";
 
 describe("unpublished legal documents", () => {
-  it("does not publicly register privacy or terms routes", async () => {
+  it("registers the legal routes but keeps them unpublished until every fact is supplied", async () => {
     const routes = await readFile("app/routes.ts", "utf8");
+    // The routes ARE registered, so the footer links never 404 once publication
+    // is allowed. Their loaders return 404 until the legal facts exist.
+    expect(routes).toContain('route("privacy"');
+    expect(routes).toContain('route("terms"');
 
-    expect(routes).not.toContain('route("privacy"');
-    expect(routes).not.toContain('route("terms"');
+    const { loader: privacyLoader } = await import("./privacy");
+    const { loader: termsLoader } = await import("./terms");
+
+    const previous = { ...process.env };
+    try {
+      for (const key of ["OPERATOR_LEGAL_NAME", "OPERATOR_LEGAL_ADDRESS", "PRIVACY_CONTACT_EMAIL", "LEGAL_PROCESSORS", "LEGAL_TRANSFER_LOCATIONS", "LEGAL_EFFECTIVE_DATE", "TERMS_GOVERNING_LAW"]) {
+        delete process.env[key];
+      }
+      const unpublishedPrivacy = privacyLoader({ request: new Request("https://sentry.test/privacy") });
+      expect(unpublishedPrivacy.status).toBe(404);
+      const unpublishedTerms = termsLoader({ request: new Request("https://sentry.test/terms") });
+      expect(unpublishedTerms.status).toBe(404);
+
+      process.env.OPERATOR_LEGAL_NAME = "Example Operator";
+      process.env.OPERATOR_LEGAL_ADDRESS = "1 Example Street";
+      process.env.PRIVACY_CONTACT_EMAIL = "privacy@example.com";
+      process.env.LEGAL_PROCESSORS = "Example Processor";
+      process.env.LEGAL_TRANSFER_LOCATIONS = "Example Region";
+      process.env.LEGAL_EFFECTIVE_DATE = "2026-01-01";
+      process.env.TERMS_GOVERNING_LAW = "Example Jurisdiction";
+
+      const publishedPrivacy = privacyLoader({ request: new Request("https://sentry.test/privacy") });
+      expect(publishedPrivacy.status).toBe(200);
+      const publishedTerms = termsLoader({ request: new Request("https://sentry.test/terms") });
+      expect(publishedTerms.status).toBe(200);
+    } finally {
+      for (const key of Object.keys(previous)) {
+        if (previous[key] === undefined) delete process.env[key];
+        else process.env[key] = previous[key];
+      }
+    }
   });
 
   it("renders footer legal links only when every required operator value exists", () => {
@@ -28,11 +61,10 @@ describe("unpublished legal documents", () => {
     expect(source).not.toMatch(/Example Operator|privacy@example\.com|Example Address/);
   });
 
-  it("keeps privacy as an explicit unpublished working draft and lists missing facts", async () => {
+  it("requires every legal fact before the privacy notice can be published", async () => {
     const privacy = await readFile("app/routes/privacy.tsx", "utf8");
 
-    expect(privacy).toMatch(/working draft/i);
-    expect(privacy).toMatch(/not published|not a published/i);
+    expect(privacy).toMatch(/not published/i);
     for (const fact of ["legal name", "address", "privacy contact", "processors", "transfer locations", "effective date"]) {
       expect(privacy.toLowerCase()).toContain(fact.toLowerCase());
     }

@@ -21,6 +21,11 @@ describe("Centaur adapter live states", () => {
           { id: "msg-2", traderId: 3, source: { platform: "TELEGRAM", identity: { displayName: "Trader A" }, preview: { writtenAt: "2026-01-01T00:00:01Z", url: "https://t.me/a/2" } } },
         ]));
       }
+      // The adapter also reads the documented open-positions and feed endpoints
+      // so it can distinguish events, messages, positions and trade views.
+      if (u.includes("/positions") || u.includes("/feed")) {
+        return Response.json(envelope([]));
+      }
       if (u.includes("cursor=2")) {
         return Response.json(envelope([{ id: "evt-2", messageId: "msg-2", timeOfEvent: "2026-01-01T00:00:01Z" }]));
       }

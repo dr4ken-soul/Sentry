@@ -43,8 +43,12 @@ export async function loader({ request }: Route.LoaderArgs) {
   const owner = await ownerIdFromSession(request);
   const candidates: Candidate[] = owner ? await repository.listPairCandidates(owner) : [];
   const requestedSource = new URL(request.url).searchParams.get("source");
+  const requestedPair = new URL(request.url).searchParams.get("pair");
+  const normalizedPair = requestedPair?.trim().toUpperCase() || null;
+  const asset = normalizedPair?.split("/")[0] || null;
+  const scope = { pair: normalizedPair, asset };
 
-  if (!liveEnabled) {
+  if (!liveEnabled || !asset) {
     return {
       state: "unavailable" as LiveState,
       label: `Live evidence is unavailable — ${liveAccess.missing.join(", ") || "live mode is not enabled"} missing`,
@@ -53,13 +57,14 @@ export async function loader({ request }: Route.LoaderArgs) {
       selectedContent: undefined,
       liveEnabled,
       liveModeEnabled,
+      scope,
       candidates,
       registry: { version: process.env.SENTRY_PAIR_REGISTRY_VERSION ?? "unavailable", reviewedAt: process.env.SENTRY_PAIR_REGISTRY_REVIEWED_AT, reviewStatus: process.env.SENTRY_PAIR_REGISTRY_REVIEW_STATUS ?? "unavailable" },
     };
   }
 
   try {
-    const evidence = await resolveCentaurEvidence({ apiKey, liveEnabled: true });
+    const evidence = await resolveCentaurEvidence({ apiKey, liveEnabled: true, assetRef: asset ?? undefined });
     const references = evidence.references ?? [];
     let selectedContent: string | undefined;
     if (requestedSource) {
@@ -75,6 +80,8 @@ export async function loader({ request }: Route.LoaderArgs) {
       references,
       selectedContent,
       liveEnabled,
+      liveModeEnabled,
+      scope,
       candidates,
       registry: { version: process.env.SENTRY_PAIR_REGISTRY_VERSION ?? "unavailable", reviewedAt: process.env.SENTRY_PAIR_REGISTRY_REVIEWED_AT, reviewStatus: process.env.SENTRY_PAIR_REGISTRY_REVIEW_STATUS ?? "unavailable" },
     };
@@ -86,6 +93,8 @@ export async function loader({ request }: Route.LoaderArgs) {
       references: [] as SourceReference[],
       selectedContent: undefined,
       liveEnabled,
+      liveModeEnabled,
+      scope,
       candidates,
       registry: { version: process.env.SENTRY_PAIR_REGISTRY_VERSION ?? "unavailable", reviewedAt: process.env.SENTRY_PAIR_REGISTRY_REVIEWED_AT, reviewStatus: process.env.SENTRY_PAIR_REGISTRY_REVIEW_STATUS ?? "unavailable" },
     };

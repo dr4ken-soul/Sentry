@@ -84,10 +84,23 @@ These were researched against the vendors' own documentation and are implemented
 - `CENTAUR_ACCESS_TERMS_CONFIRMED=true` is the operator asserting that the Centaur partner access, licence and terms permit this use. The application must never set it on the operator's behalf and must never invent an access, licence or terms fact.
 - When a gate is missing, report the truthful unavailable/fallback state and name the missing gates. Never substitute sample evidence into a live path and never fabricate a live verdict.
 
+### Approved pair registry rule
+
+- A live assessment requires the maintained Sentry-approved pair registry: `SENTRY_PAIR_REGISTRY_VERSION`, `SENTRY_PAIR_REGISTRY_REVIEWED_AT` (a valid date) and `SENTRY_PAIR_REGISTRY_REVIEW_STATUS=approved`.
+- `evaluate()` requires an explicit pair-registry context. Only the sample endpoint may pass sample context. Live, account and agent evaluation fail closed with 503 when the approved registry is unavailable or unapproved.
+- Never let a live result report the sample pair-registry fixture.
+
+### Explanation and save-run contracts
+
+- The explanation is an INDEPENDENT request: `POST /api/explain` returns only `{ status, text? }`, never a verdict, and never re-runs the evaluation. An explanation failure leaves the deterministic verdict, checks and evidence visible and renders exactly `Explanation unavailable`; a disabled or unrequested explanation renders `Explanation not requested`.
+- An assessment evaluates once, stores the result server-side as a pending run, and returns `pendingRunId`. Save run posts ONLY that id to `POST /api/runs/:id/save`. The server promotes the exact stored result and rejects any client-authored result or another owner's pending run.
+
 ### Legal publication rule
 
-- The privacy notice and the terms are published only when `OPERATOR_LEGAL_NAME`, `PRIVACY_CONTACT_EMAIL` and `OPERATOR_LEGAL_ADDRESS` are all supplied. Until then the routes are unregistered, the footer renders no legal links (`app/components/LegalLinks.tsx`), and the modules state that they are unpublished working drafts.
+- Each notice is gated independently. Privacy requires `OPERATOR_LEGAL_NAME`, `OPERATOR_LEGAL_ADDRESS`, `PRIVACY_CONTACT_EMAIL`, `LEGAL_PROCESSORS`, `LEGAL_TRANSFER_LOCATIONS` and `LEGAL_EFFECTIVE_DATE`. Terms requires `OPERATOR_LEGAL_NAME`, `OPERATOR_LEGAL_ADDRESS`, `PRIVACY_CONTACT_EMAIL`, `LEGAL_EFFECTIVE_DATE` and `TERMS_GOVERNING_LAW`.
+- The routes ARE registered, so a published footer link never 404s. Each loader returns a 404 plain-text response until its own facts are supplied, and the footer renders a link only once that notice is published.
 - The root loader ships the legal values to the client only once publication is allowed.
+- Never invent a legal fact. A missing fact is reported as not supplied.
 
 ### Google OAuth publishing status
 

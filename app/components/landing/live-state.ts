@@ -1,4 +1,6 @@
 import { resolveCentaurAccess } from "../../lib/centaur-access";
+import { samplePolicy } from "../../lib/policy";
+import type { Policy } from "../../lib/types";
 
 export type LiveCentaurEnvironment = {
   CENTAUR_API_KEY?: string;
@@ -12,7 +14,7 @@ export type LiveCentaurEnvironment = {
 export type LiveCentaurState = {
   available: boolean;
   status: "available" | "unavailable";
-  fallback: "ALLOW" | "HOLD" | "BLOCK";
+  fallback?: "ALLOW" | "HOLD" | "BLOCK";
   missing: string[];
   verdict?: "ALLOW" | "HOLD" | "BLOCK";
 };
@@ -22,15 +24,19 @@ export type LiveCentaurState = {
  * verdict is deliberately absent here: configuration can enable the branch,
  * but only a real live assessment can produce a verdict.
  *
- * The gate is shared with the Check live endpoint and the Sources evidence
- * ledger, so the three surfaces can never disagree.
+ * The fallback comes from the server-resolved policy. Pass `null` when that
+ * policy cannot be resolved so the UI can report the unresolved state rather
+ * than inventing a fallback.
  */
-export function deriveLiveCentaurState(env: LiveCentaurEnvironment): LiveCentaurState {
+export function deriveLiveCentaurState(
+  env: LiveCentaurEnvironment,
+  policy: Pick<Policy, "evidenceFallback"> | null = samplePolicy,
+): LiveCentaurState {
   const access = resolveCentaurAccess(env);
   return {
     available: access.allowed,
     status: access.allowed ? "available" : "unavailable",
-    fallback: "HOLD",
+    fallback: policy?.evidenceFallback,
     missing: access.missing,
   };
 }

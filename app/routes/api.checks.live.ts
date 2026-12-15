@@ -1,6 +1,6 @@
 import type { Route } from "./+types/api.checks.live";
 import { parseIntent } from "~/lib/validation";
-import { evaluate } from "~/lib/evaluator";
+import { evaluate, resolveApprovedPairRegistry, createPendingRun } from "~/lib/evaluator";
 import { samplePolicy } from "~/lib/policy";
 import { resolveCentaurEvidence } from "~/lib/centaur";
 import { resolveCentaurAccess } from "~/lib/centaur-access";
@@ -31,16 +31,27 @@ export async function action({ request }: Route.ActionArgs) {
     const policy = await resolvePolicy(request, body.policyId);
     if (!policy) return Response.json({ error: "The selected policy is not available to this caller" }, { status: 403 });
 
-    if (!liveAccessConfigured()) {
-      const unavailableEvidence = { state: "unavailable" as const };
-      const fallback = evaluate(intent, policy, unavailableEvidence, new Date().toISOString());
+    const liveAccess = resolveCentaurAccess(process.env);
+    if (!liveAccess.allowed) {
       return Response.json({
-        ...fallback,
+        error: "Live Centaur access is unavailable",
         mode: "live",
         policyId: policy.id,
         liveAvailable: false,
         sourceStatus: "unavailable",
-        reason: "Live Centaur access is unavailable until the operator confirms credentials, enablement, account access, licence and terms.",
+        reason: `Live Centaur access is unavailable until the operator confirms credentials, enablement, account access, licence and terms. Missing: ${liveAccess.missing.join(", ")}.`,
+      }, { status: 503, headers: { "cache-control": "no-store" } });
+    }
+
+    const pairRegistry = resolveApprovedPairRegistry();
+    if (!pairRegistry) {
+      return Response.json({
+        error: "Approved pair registry is unavailable",
+        mode: "live",
+        policyId: policy.id,
+        liveAvailable: true,
+        sourceStatus: "unavailable",
+        reason: "The maintained Sentry-approved pair registry is unavailable, so a live assessment cannot be evaluated.",
       }, { status: 503, headers: { "cache-control": "no-store" } });
     }
 
@@ -49,12 +60,13 @@ export async function action({ request }: Route.ActionArgs) {
       liveEnabled: true,
       assetRef: intent.Symbol.split("/")[0],
     });
-    const result = evaluate(intent, policy, evidence, new Date().toISOString());
+    const result = evaluate(intent, policy, evidence, new Date().toISOString(), pairRegistry);
+    const owner = await ownerIdFromSession(request);
+    const pendingRun = createPendingRun(result, { intent, policyVersion: policy.version, fallbackApplied: result.freshness.fallbackApplied }, owner ?? undefined);
     if (body.save) {
-      const owner = await ownerIdFromSession(request);
       if (!owner) return Response.json({ error: "Authentication required" }, { status: 401 });
       const run = await repository.createRun(owner, result, { intent, policyVersion: policy.version, fallbackApplied: result.freshness.fallbackApplied });
-      return Response.json({ ...result, mode: "live", policyId: policy.id, liveAvailable: true, sourceStatus: evidence.state, runId: run.id, saved: true }, { status: 201, headers: { "cache-control": "no-store" } });
+      return Response.json({ ...result, mode: "live", policyId: policy.id, liveAvailable: true, sourceStatus: evidence.state, runId: run.id, pendingRunId: pendingRun.id, saved: true }, { status: 201, headers: { "cache-control": "no-store" } });
     }
     const unavailable = evidence.state !== "present" && evidence.state !== "partial";
     const status = unavailable ? 503 : 200;
@@ -64,6 +76,7 @@ export async function action({ request }: Route.ActionArgs) {
       policyId: policy.id,
       liveAvailable: true,
       sourceStatus: evidence.state,
+      pendingRunId: pendingRun.id,
       reason: unavailable ? "Centaur evidence is not currently available." : undefined,
     }, { status, headers: { "cache-control": "no-store" } });
   } catch (e) {

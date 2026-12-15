@@ -26,7 +26,140 @@ const pendingSaveKey = "sentry:pending-save";
 const samplePolicyId = "sample-demo-v1";
 
 type PolicyOption = { id: string; name: string; version: number };
-type PendingSave = { intent: TradeIntent; policyId: string; mode: "sample" | "live" };
+type AssessmentMode = "sample" | "live";
+type SourceStatus = "denied" | "rate_limited" | "partial" | "incomplete" | "unavailable" | string;
+type AssessmentResponse = EvaluationResult & {
+  mode?: AssessmentMode;
+  policyId?: string;
+  policyVersion?: number;
+  pendingRunId?: string;
+  sourceStatus?: SourceStatus;
+  reason?: string;
+  error?: string;
+};
+type ResultProvenance = {
+  mode: AssessmentMode;
+  policyId: string;
+  policyVersion: number;
+  pendingRunId?: string;
+};
+type ReviewedAssessment = {
+  result: AssessmentResponse;
+  provenance: ResultProvenance;
+};
+export type StoredCheck = {
+  intent?: TradeIntent;
+  mode?: AssessmentMode;
+  assessment?: ReviewedAssessment | null;
+};
+type PendingSave = { pendingRunId: string };
+
+type Fetcher = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
+
+export function assessmentMatchesContext(
+  assessment: ReviewedAssessment | null,
+  context: { mode: AssessmentMode; policyId: string },
+): boolean {
+  return Boolean(
+    assessment &&
+    assessment.provenance.mode === context.mode &&
+    assessment.provenance.policyId === context.policyId &&
+    assessment.result.mode === context.mode &&
+    assessment.result.policyId === context.policyId
+  );
+}
+
+export function invalidateAssessmentForContext(
+  assessment: ReviewedAssessment | null,
+  context: { mode: AssessmentMode; policyId: string },
+): ReviewedAssessment | null {
+  return assessmentMatchesContext(assessment, context) ? assessment : null;
+}
+
+export async function requestAssessment(fetcher: Fetcher, endpoint: string, body: unknown) {
+  const response = await fetcher(endpoint, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  const data = await response.json().catch(() => ({})) as AssessmentResponse;
+  return { ok: response.ok, status: response.status, data };
+}
+
+export function sourceStatusMessage(status: SourceStatus): string {
+  switch (status) {
+    case "denied": return "Centaur access was denied. The configured policy fallback was applied.";
+    case "rate_limited": return "Centaur is rate limited. The configured policy fallback was applied.";
+    case "partial": return "Centaur returned partial evidence. The configured policy fallback was applied.";
+    case "incomplete": return "Centaur returned incomplete evidence. The configured policy fallback was applied.";
+    case "unavailable": return "Centaur evidence is unavailable. The configured policy fallback was applied.";
+    default: return `Centaur source status: ${status}. The configured policy fallback was applied.`;
+  }
+}
+
+export function restoreStoredAssessment(stored: StoredCheck | null): ReviewedAssessment | null {
+  if (!stored?.mode || !stored.assessment) return null;
+  const { result, provenance } = stored.assessment;
+  if (provenance.mode !== stored.mode || result.mode !== provenance.mode) return null;
+  if (provenance.policyId !== result.policyId) return null;
+  const expectedRegistry = provenance.mode === "sample" ? "sample fixture" : "Sentry approved registry";
+  if (result.pairRegistry.source !== expectedRegistry) return null;
+  return { result, provenance };
+}
+
+export async function requestExplanation(
+  fetcher: Fetcher,
+  body: { result: AssessmentResponse; intent: TradeIntent; policyId: string; mode: AssessmentMode },
+): Promise<{ status: "available" | "unavailable" | "not_requested"; text?: string }> {
+  try {
+    const response = await fetcher("/api/explain", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    if (!response.ok) return { status: "unavailable" };
+    const data = await response.json() as { status?: string; text?: string };
+    if (data.status === "available" && data.text) return { status: "available", text: data.text };
+    if (data.status === "not_requested") return { status: "not_requested" };
+    return { status: "unavailable" };
+  } catch {
+    return { status: "unavailable" };
+  }
+}
+
+export async function saveReviewedRun(fetcher: Fetcher, pendingRunId?: string) {
+  if (!pendingRunId) throw new Error("This completed check has no pending run id to save.");
+  const response = await fetcher(`/api/runs/${encodeURIComponent(pendingRunId)}/save`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ runId: pendingRunId }),
+  });
+  const data = await response.json().catch(() => ({})) as { error?: string; reason?: string };
+  if (!response.ok) throw new Error(data.reason ?? data.error ?? "Could not save run");
+  return data;
+}
+
+export function RecoveryPanel({ status, reason, result }: { status: SourceStatus; reason?: string; result: AssessmentResponse }) {
+  return <section className="panel" aria-labelledby="recovery-title">
+    <h2 id="recovery-title">Live evidence recovery</h2>
+    <p><span className="mono">Source status: {status}</span></p>
+    <p>{sourceStatusMessage(status)}</p>
+    {reason && <p>{reason}</p>}
+    <Verdict result={result} />
+    <h3>Rule outcomes</h3>
+    <CheckTable result={result} />
+    <h3>Freshness and fallback</h3>
+    <p><span className="mono">{result.freshness.state}</span>{result.freshness.ageSeconds != null && ` · ${result.freshness.ageSeconds}s`}{result.freshness.fallbackApplied && ` · fallback ${result.freshness.fallbackApplied}`}</p>
+  </section>;
+}
+
+export function ExplanationPanel({ status, text }: {
+  status: "available" | "unavailable" | "not_requested";
+  text?: string;
+}) {
+  if (status === "available" && text) return <section className="panel"><h2>Explanation</h2><p>{text}</p></section>;
+  return <section className="panel"><h2>Explanation</h2><p>{status === "not_requested" ? "Explanation not requested" : "Explanation unavailable"}</p></section>;
+}
 
 export async function loader({ request }: Route.LoaderArgs) {
   const owner = await ownerIdFromSession(request);
@@ -44,61 +177,78 @@ export async function loader({ request }: Route.LoaderArgs) {
 export default function Check() {
   const loaderData = useLoaderData<typeof loader>();
   const [intent, setIntent] = useState(initial);
-  const [mode, setMode] = useState<"sample" | "live">("sample");
+  const [mode, setMode] = useState<AssessmentMode>("sample");
   const [policyId, setPolicyId] = useState(samplePolicyId);
   const [error, setError] = useState("");
-  const [result, setResult] = useState<EvaluationResult | null>(null);
-  const [explanationState, setExplanationState] = useState<"available" | "unavailable">("unavailable");
+  const [assessment, setAssessment] = useState<ReviewedAssessment | null>(null);
+  const [recovery, setRecovery] = useState<{ status: SourceStatus; reason?: string } | null>(null);
+  const [explanationState, setExplanationState] = useState<"available" | "unavailable" | "not_requested">("not_requested");
+  const [explanationText, setExplanationText] = useState<string | undefined>();
   const [pending, setPending] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveMessage, setSaveMessage] = useState("");
+  const [announcement, setAnnouncement] = useState("");
   const requestId = useRef(0);
   const [reducedMotion, setReducedMotion] = useState(false);
   const liveAvailable = loaderData.liveAvailable;
+  const policies: PolicyOption[] = [{ id: samplePolicyId, name: "Public sample demo policy", version: 1 }, ...loaderData.policies];
+  const selectedPolicy = policies.find(policy => policy.id === policyId);
 
   useEffect(() => { setReducedMotion(window.matchMedia("(prefers-reduced-motion: reduce)").matches); }, []);
   useEffect(() => {
     try {
       const saved = sessionStorage.getItem(storageKey);
       if (saved) {
-        const parsed = JSON.parse(saved) as { intent?: TradeIntent; result?: EvaluationResult; policyId?: string };
+        const parsed = JSON.parse(saved) as StoredCheck;
         if (parsed.intent) setIntent(parsed.intent);
-        if (parsed.result) setResult(parsed.result);
-        if (parsed.policyId) setPolicyId(parsed.policyId);
+        const restored = restoreStoredAssessment(parsed);
+        if (restored) {
+          setMode(restored.provenance.mode);
+          setPolicyId(restored.provenance.policyId);
+          setAssessment(restored);
+          setExplanationState("not_requested");
+        }
       }
     } catch { /* session storage is optional */ }
   }, []);
   useEffect(() => {
-    try { sessionStorage.setItem(storageKey, JSON.stringify({ intent, result, policyId })); } catch { /* session storage is optional */ }
-  }, [intent, result, policyId]);
+    try {
+      sessionStorage.setItem(storageKey, JSON.stringify({
+        intent,
+        mode: assessment?.provenance.mode ?? mode,
+        assessment,
+      } satisfies StoredCheck));
+    } catch { /* session storage is optional */ }
+  }, [intent, mode, assessment]);
 
   async function saveRun() {
-    if (!result) return;
+    const pendingRunId = assessment?.provenance.pendingRunId;
+    if (!pendingRunId) {
+      setError("This assessment has no server-owned pending run id, so it cannot be saved.");
+      return;
+    }
     setSaving(true);
     setError("");
     setSaveMessage("");
     try {
-      const endpoint = mode === "sample" ? "/api/checks/sample" : "/api/checks/live";
-      const response = await fetch(endpoint, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ intent, policyId, mode, save: true }),
-      });
-      const data = await response.json().catch(() => ({}));
-      if (response.status === 401) {
-        const pendingSave: PendingSave = { intent, policyId, mode };
-        sessionStorage.setItem(pendingSaveKey, JSON.stringify(pendingSave));
-        setSaveMessage("Sign in with Google so Sentry can save this run to your account. Your check remains available in this session.");
+      if (!loaderData.authenticated) {
+        sessionStorage.setItem(pendingSaveKey, JSON.stringify({ pendingRunId } satisfies PendingSave));
+        setSaveMessage("An account is required to save a run so Sentry can persist it securely to your owner-scoped history. Sign in with Google to continue.");
+        const response = await fetch("/auth/sign-in/social", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ provider: "google", callbackURL: `${window.location.origin}/check` }),
+        });
+        const data = await response.json().catch(() => ({})) as { url?: string; message?: string };
+        if (!response.ok || !data.url) throw new Error(data.message ?? "Google sign-in is not available yet.");
+        window.location.assign(data.url);
         return;
       }
-      if (!response.ok) {
-        setError(data.reason ?? data.error ?? "Could not save run");
-        return;
-      }
+      await saveReviewedRun(fetch, pendingRunId);
       sessionStorage.removeItem(pendingSaveKey);
       setSaveMessage("Run saved to your account.");
-    } catch {
-      setError("Could not save run. Check the connection and try again.");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not save run. Check the connection and try again.");
     } finally {
       setSaving(false);
     }
@@ -110,20 +260,15 @@ export default function Check() {
     if (!raw) return;
     try {
       const pendingSave = JSON.parse(raw) as PendingSave;
-      if (!pendingSave.intent || !pendingSave.policyId) { sessionStorage.removeItem(pendingSaveKey); return; }
-      setIntent(pendingSave.intent);
-      setPolicyId(pendingSave.policyId);
-      setMode(pendingSave.mode);
+      if (!pendingSave.pendingRunId) { sessionStorage.removeItem(pendingSaveKey); return; }
       sessionStorage.removeItem(pendingSaveKey);
       void (async () => {
-        const endpoint = pendingSave.mode === "sample" ? "/api/checks/sample" : "/api/checks/live";
-        const response = await fetch(endpoint, {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ intent: pendingSave.intent, policyId: pendingSave.policyId, mode: pendingSave.mode, save: true }),
-        });
-        const data = await response.json().catch(() => ({}));
-        setSaveMessage(response.ok ? "Run saved to your account." : data.error ?? "Could not resume saving the run.");
+        try {
+          await saveReviewedRun(fetch, pendingSave.pendingRunId);
+          setSaveMessage("Run saved to your account.");
+        } catch (cause) {
+          setSaveMessage(cause instanceof Error ? cause.message : "Could not resume saving the run.");
+        }
       })();
     } catch {
       sessionStorage.removeItem(pendingSaveKey);
@@ -134,26 +279,51 @@ export default function Check() {
     event.preventDefault();
     if (pending) return;
     const id = ++requestId.current;
+    const requestedMode = mode;
+    const requestedPolicyId = policyId;
+    const requestedPolicyVersion = selectedPolicy?.version ?? 1;
     setPending(true);
     setError("");
+    setRecovery(null);
+    setAnnouncement("Checking…");
     try {
-      const endpoint = mode === "sample" ? "/api/checks/sample" : "/api/checks/live";
-      const response = await fetch(endpoint, {
-        method: "POST",
-        headers: { "content-type": "application/json", "x-request-id": String(id) },
-        body: JSON.stringify({ intent, policyId, requestId: id }),
-      });
-      const data = await response.json();
+      const endpoint = requestedMode === "sample" ? "/api/checks/sample" : "/api/checks/live";
+      const response = await requestAssessment(fetch, endpoint, { intent, policyId: requestedPolicyId, requestId: id });
       if (id !== requestId.current) return;
-      if (!response.ok) {
+      const data = response.data;
+      const hasFallbackResult = Boolean(data.verdict && data.checks && data.freshness);
+      if (!response.ok && !hasFallbackResult) {
         setError(data.reason ?? data.error ?? data.sourceStatus ?? "Check failed");
-        setExplanationState("unavailable");
+        setAnnouncement("Check failed.");
         return;
       }
-      setResult(data);
-      setExplanationState(data.explanation?.status === "available" && data.explanation.text ? "available" : "unavailable");
+      if (data.mode && data.mode !== requestedMode) {
+        setError("The server returned a result with different provenance than the selected mode.");
+        setAnnouncement("Check failed.");
+        return;
+      }
+      if (data.policyId && data.policyId !== requestedPolicyId) {
+        setError("The server returned a result with different provenance than the selected policy.");
+        setAnnouncement("Check failed.");
+        return;
+      }
+      const reviewed: ReviewedAssessment = {
+        result: { ...data, mode: requestedMode, policyId: requestedPolicyId },
+        provenance: {
+          mode: requestedMode,
+          policyId: requestedPolicyId,
+          policyVersion: data.policyVersion ?? requestedPolicyVersion,
+          pendingRunId: data.pendingRunId,
+        },
+      };
+      setAssessment(reviewed);
+      setRecovery(response.ok ? null : {
+        status: data.sourceStatus ?? "unavailable",
+        reason: data.reason ?? data.error,
+      });
+      setAnnouncement(`Result ready: ${data.verdict}.`);
       appendSessionRun({
-        id: `${mode}-${Date.now()}-${id}`,
+        id: `${requestedMode}-${Date.now()}-${id}`,
         createdAt: new Date().toISOString(),
         verdict: data.verdict,
         symbol: intent.Symbol,
@@ -165,14 +335,20 @@ export default function Check() {
           attribution: source.attribution,
           sourceAt: source.sourceAt,
         })),
-        explanation: { status: explanationState },
+        explanation: { status: "not_requested" },
         pairRegistry: data.pairRegistry,
         freshness: data.freshness,
+      });
+      void requestExplanation(fetch, { result: reviewed.result, intent, policyId: requestedPolicyId, mode: requestedMode }).then(explanation => {
+        if (id !== requestId.current) return;
+        setExplanationState(explanation.status);
+        setExplanationText(explanation.text);
       });
     } catch {
       if (id === requestId.current) {
         setError("Check failed");
         setExplanationState("unavailable");
+        setAnnouncement("Check failed.");
       }
     } finally {
       if (id === requestId.current) setPending(false);
@@ -180,7 +356,31 @@ export default function Check() {
   }
 
   const set = (key: keyof TradeIntent, value: string) => setIntent(current => ({ ...current, [key]: value }));
-  const policies: PolicyOption[] = [{ id: samplePolicyId, name: "Public sample demo policy", version: 1 }, ...loaderData.policies];
+  const result = assessment?.result ?? null;
+
+  function changeMode(nextMode: AssessmentMode) {
+    if (nextMode === mode) return;
+    setMode(nextMode);
+    setAssessment(invalidateAssessmentForContext(assessment, { mode: nextMode, policyId }));
+    setRecovery(null);
+    setError("");
+    setSaveMessage("");
+    setExplanationState("not_requested");
+    setExplanationText(undefined);
+    setAnnouncement("The selected mode changed. Run the check again.");
+  }
+
+  function changePolicy(nextPolicyId: string) {
+    if (nextPolicyId === policyId) return;
+    setPolicyId(nextPolicyId);
+    setAssessment(invalidateAssessmentForContext(assessment, { mode, policyId: nextPolicyId }));
+    setRecovery(null);
+    setError("");
+    setSaveMessage("");
+    setExplanationState("not_requested");
+    setExplanationText(undefined);
+    setAnnouncement("The selected policy changed. Run the check again.");
+  }
 
   return <div className="container">
     <div className="page-head">
@@ -192,8 +392,8 @@ export default function Check() {
       <section className="panel">
         <h2>Mode</h2>
         <div className="segmented" role="group" aria-label="Assessment mode">
-          <button type="button" className={mode === "sample" ? "active" : ""} aria-pressed={mode === "sample"} onClick={() => setMode("sample")}>SAMPLE DATA</button>
-          <button type="button" className={mode === "live" ? "active" : ""} aria-pressed={mode === "live"} disabled={!liveAvailable} onClick={() => setMode("live")}>LIVE CENTAUR</button>
+          <button type="button" className={mode === "sample" ? "active" : ""} aria-pressed={mode === "sample"} onClick={() => changeMode("sample")}>SAMPLE DATA</button>
+          <button type="button" className={mode === "live" ? "active" : ""} aria-pressed={mode === "live"} disabled={!liveAvailable} onClick={() => changeMode("live")}>LIVE CENTAUR</button>
         </div>
         <div className="notice" role="status">{liveAvailable
           ? "Live Centaur access and operator terms are confirmed by the server."
@@ -201,7 +401,7 @@ export default function Check() {
         <h2>Policy</h2>
         <div className="field">
           <label htmlFor="policy">Policy used by this check</label>
-          <select id="policy" value={policyId} onChange={event => setPolicyId(event.target.value)}>
+          <select id="policy" value={policyId} onChange={event => changePolicy(event.target.value)}>
             {policies.map(policy => <option key={policy.id} value={policy.id}>{policy.name} · v{policy.version}</option>)}
           </select>
         </div>
@@ -221,8 +421,12 @@ export default function Check() {
         </form>
       </section>
       <section className="result-column">
+        <p role="status" aria-live="polite" aria-atomic="true">{announcement}</p>
         {error && <div className="notice error" role="alert">{error}</div>}
-        {result && <>
+        {recovery && result && <RecoveryPanel status={recovery.status} reason={recovery.reason} result={result} />}
+        {result && assessment && <>
+          <p className="tag">{assessment.provenance.mode === "sample" ? "SAMPLE DATA" : "LIVE CENTAUR"} · {assessment.provenance.policyId} · v{assessment.provenance.policyVersion}</p>
+          {result.sourceStatus && <p className="mono">Source status: {result.sourceStatus}</p>}
           <Verdict result={result} />
           <section className="panel">
             <h2>Gate Trace</h2>
@@ -239,6 +443,7 @@ export default function Check() {
             {result.evidence.length ? result.evidence.map((evidence, index) => <div key={`${evidence.sourceId ?? "source"}-${index}`}>
               <p><strong>{evidence.attribution ?? evidence.sourceType}</strong>{evidence.sourceId && <span className="mono"> · {evidence.sourceId}</span>}</p>
               {evidence.url && <p><a href={evidence.url} target="_blank" rel="noreferrer">Original source</a></p>}
+              {evidence.sourceId && <p><a href={`/sources?source=${encodeURIComponent(evidence.sourceId)}&run=${encodeURIComponent(assessment.provenance.pendingRunId ?? result.runId)}`}>Open evidence ledger</a></p>}
               {evidence.sourceAt && <p className="mono">Source time: {evidence.sourceAt}</p>}
             </div>) : <p>No permitted evidence was returned.</p>}
           </section>
@@ -251,12 +456,7 @@ export default function Check() {
             <h2>Freshness</h2>
             <p><span className="mono">{result.freshness.state}</span>{result.freshness.ageSeconds != null && ` · ${result.freshness.ageSeconds}s`}{result.freshness.fallbackApplied && ` · fallback ${result.freshness.fallbackApplied}`}</p>
           </section>
-          <section className="panel">
-            <h2>Explanation</h2>
-            {explanationState === "available" && result.explanation.text
-              ? <p>{result.explanation.text}</p>
-              : <p>Explanation unavailable</p>}
-          </section>
+          <ExplanationPanel status={explanationState} text={explanationText} />
           <section className="panel">
             <h2>Save run</h2>
             <button type="button" className="btn" disabled={saving} onClick={() => void saveRun()}>{saving ? "Saving" : "Save run"}</button>

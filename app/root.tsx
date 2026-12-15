@@ -1,7 +1,7 @@
 import { Links, Meta, Outlet, Scripts, ScrollRestoration } from "react-router";
 import type { Route } from "./+types/root";
 import stylesheet from "./styles/app.css?url";
-import { resolveLegalPublication } from "./lib/centaur-access";
+import { resolveLegalPublication, resolvePrivacyPublication, resolveTermsPublication, type LegalConfiguration } from "./components/LegalLinks";
 
 export const links: Route.LinksFunction = () => [
   { rel: "stylesheet", href: stylesheet },
@@ -13,22 +13,29 @@ export function Layout({ children }: { children: React.ReactNode }) {
 }
 
 /**
- * Exposes whether the operator has supplied every legal fact the privacy
- * notice needs. Only the boolean state is sent to the client; the legal
- * values themselves are never shipped until the notice is published.
+ * Exposes the same per-notice publication states used by the legal loaders.
+ * Supplied values become public only as part of a complete published notice.
  */
 export function loader() {
-  const legal = resolveLegalPublication(process.env);
-  // The legal facts are public once the notice is published, but they are
-  // not shipped to the client before then.
+  const configuration: LegalConfiguration = {
+    OPERATOR_LEGAL_NAME: process.env.OPERATOR_LEGAL_NAME,
+    OPERATOR_LEGAL_ADDRESS: process.env.OPERATOR_LEGAL_ADDRESS,
+    PRIVACY_CONTACT_EMAIL: process.env.PRIVACY_CONTACT_EMAIL,
+    LEGAL_PROCESSORS: process.env.LEGAL_PROCESSORS,
+    LEGAL_TRANSFER_LOCATIONS: process.env.LEGAL_TRANSFER_LOCATIONS,
+    LEGAL_EFFECTIVE_DATE: process.env.LEGAL_EFFECTIVE_DATE,
+    TERMS_GOVERNING_LAW: process.env.TERMS_GOVERNING_LAW,
+  };
+  const privacy = resolvePrivacyPublication(configuration);
+  const terms = resolveTermsPublication(configuration);
   return {
-    legalConfiguration: legal.published
-      ? {
-          OPERATOR_LEGAL_NAME: process.env.OPERATOR_LEGAL_NAME,
-          PRIVACY_CONTACT_EMAIL: process.env.PRIVACY_CONTACT_EMAIL,
-          OPERATOR_LEGAL_ADDRESS: process.env.OPERATOR_LEGAL_ADDRESS,
-        }
-      : {},
+    legalPublication: {
+      ...resolveLegalPublication(configuration),
+      published: privacy.published && terms.published,
+      privacy,
+      terms,
+    },
+    legalConfiguration: configuration,
   };
 }
 

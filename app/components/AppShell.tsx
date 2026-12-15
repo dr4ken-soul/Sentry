@@ -1,5 +1,5 @@
 import { Link, NavLink, Outlet, useLocation } from "react-router";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { LegalLinks } from "./LegalLinks";
 
 const links = [
@@ -10,19 +10,33 @@ const links = [
   ["/integrate", "Integrate"],
 ] as const;
 
+export function focusTargetForNavigation(previousPath: string, nextLocation: string): string {
+  if (previousPath !== nextLocation.split("?")[0]) return "#main h1";
+  const query = new URLSearchParams(nextLocation.split("?")[1] ?? "");
+  if (nextLocation.startsWith("/runs?") && query.has("run")) return "#main [aria-label='Run detail'] h2";
+  if (nextLocation.startsWith("/sources?") && query.has("source")) return "#main [aria-label='Source detail'] h2";
+  return "#main h1";
+}
 
 export function AppShell() {
   const location = useLocation();
+  const previousPath = useRef(location.pathname);
 
   useEffect(() => {
+    const target = focusTargetForNavigation(previousPath.current, `${location.pathname}${location.search}`);
+    previousPath.current = location.pathname;
+    const active = document.activeElement;
+    if (active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement || active instanceof HTMLSelectElement) return;
     const frame = window.requestAnimationFrame(() => {
-      const heading = document.querySelector<HTMLElement>("#main h1");
+      const heading = target === "#main h1"
+        ? document.querySelector<HTMLElement>("#main h1")
+        : document.querySelector<HTMLElement>(target);
       if (!heading) return;
       heading.setAttribute("tabindex", "-1");
       heading.focus();
     });
     return () => window.cancelAnimationFrame(frame);
-  }, [location.pathname]);
+  }, [location.pathname, location.search]);
 
   return (
     <div className="shell">

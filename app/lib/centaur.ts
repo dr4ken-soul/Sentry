@@ -40,7 +40,15 @@ function chunk<T>(items: T[], size: number): T[][] {
 export type CentaurEvidence = {
   state: "present" | "missing" | "unavailable" | "denied" | "partial" | "rate_limited" | "incomplete";
   observedAt?: string;
+  /** Backward-compatible evidence references consumed by existing API/UI code. */
   references?: Array<{ sourceType: string; sourceId?: string; url?: string; attribution?: string; sourceAt?: string }>;
+  /** Provider-native identities, kept separate from the legacy source reference shape. */
+  typedReferences?: Array<{
+    kind: "event" | "message" | "position" | "trade_view";
+    id: string;
+    timestamp?: string;
+    timestampSemantics: "event_time" | "source_post_time" | "position_open_time" | "none";
+  }>;
 };
 
 export interface CentaurAdapterOptions {
@@ -107,38 +115,29 @@ export async function resolveCentaurEvidence(options: CentaurAdapterOptions): Pr
 
   const assetRefs = options.assetRef ? [options.assetRef] : undefined;
   let events: CentaurEvent[] = [];
+  let positions: CentaurPosition[] = [];
+  let feedGroups: Awaited<ReturnType<CentaurClient["listAllFeed"]>>["items"] = [];
   let truncated = false;
   try {
-    const eventPage = await client.listAllEvents(
-      { assetRefs, types: ["open", "close", "increase", "decrease"], limit: 200 },
-      { maxPages },
-    );
+    const [eventPage, positionPage, feedPage] = await Promise.all([
+      client.listAllEvents(
+        { assetRefs, types: ["open", "close", "increase", "decrease"], limit: 200 },
+        { maxPages },
+      ),
+      client.listAllOpenPositions({ assetRefs }, { maxPages: 1 }),
+      client.listAllFeed({ assetRefs, kinds: "trade,view", limit: 100 }, { maxPages: 1 }),
+    ]);
     events = eventPage.items;
-    truncated = eventPage.truncated;
+    positions = positionPage.items;
+    feedGroups = feedPage.items;
+    truncated = eventPage.truncated || positionPage.truncated || feedPage.truncated;
   } catch (error) {
     return { state: stateForError(error) };
   }
   // A read that stopped early still produced usable evidence; report it as
   // partial rather than throwing away what was already collected.
 
-  if (!events.length) {
-    try {
-      const positions = await client.listAllOpenPositions({ assetRefs }, { maxPages: 1 });
-      if (positions.items.length) {
-        return {
-          state: truncated ? "partial" : "present",
-          observedAt: positions.items[0]?.openAt,
-          references: positions.items.map(position => ({
-            sourceType: "CentaurPosition",
-            sourceId: String(position.id),
-            attribution: position.direction ? `Centaur position \u00b7 ${position.direction}` : "Centaur position",
-            sourceAt: position.openAt,
-          })),
-        };
-      }
-    } catch (error) {
-      return { state: stateForError(error) };
-    }
+  if (!events.length && !positions.length && !feedGroups.length) {
     return { state: "missing" };
   }
 
@@ -165,11 +164,25 @@ export async function resolveCentaurEvidence(options: CentaurAdapterOptions): Pr
 
   const byId = new Map(messages.map(message => [String(message.id), message]));
   const references: NonNullable<CentaurEvidence["references"]> = [];
+  const typedReferences: NonNullable<CentaurEvidence["typedReferences"]> = [];
   let unattributed = 0;
   let newestEventAt: string | undefined;
   let newestSourceAt: string | undefined;
 
   for (const event of events) {
+    typedReferences.push({
+      kind: "event",
+      id: String(event.id),
+      timestamp: event.timeOfEvent,
+      timestampSemantics: "event_time",
+    });
+    if (event.positionId != null) {
+      typedReferences.push({
+        kind: "position",
+        id: String(event.positionId),
+        timestampSemantics: "position_open_time",
+      });
+    }
     const eventTime = event.timeOfEvent;
     if (eventTime && (!newestEventAt || eventTime > newestEventAt)) newestEventAt = eventTime;
     if (!event.messageId) { unattributed += 1; continue; }
@@ -177,6 +190,12 @@ export async function resolveCentaurEvidence(options: CentaurAdapterOptions): Pr
     if (!message) { unattributed += 1; continue; }
     const sourceAt = message.source?.preview?.writtenAt;
     if (sourceAt && (!newestSourceAt || sourceAt > newestSourceAt)) newestSourceAt = sourceAt;
+    typedReferences.push({
+      kind: "message",
+      id: String(message.id),
+      timestamp: sourceAt,
+      timestampSemantics: "source_post_time",
+    });
     references.push({
       sourceType: "Centaur",
       sourceId: String(message.id),
@@ -186,12 +205,30 @@ export async function resolveCentaurEvidence(options: CentaurAdapterOptions): Pr
     });
   }
 
+  for (const position of positions) {
+    typedReferences.push({
+      kind: "position",
+      id: String(position.id),
+      timestamp: position.openAt,
+      timestampSemantics: "position_open_time",
+    });
+  }
+  for (const group of feedGroups) {
+    for (const view of group.views ?? []) {
+      typedReferences.push({
+        kind: "trade_view",
+        id: String(view.id),
+        timestampSemantics: "none",
+      });
+    }
+  }
+
   // Freshness is anchored to the source post time when attribution exists,
   // because that is the moment the evidence actually became public.
   const observedAt = newestSourceAt ?? newestEventAt;
-  if (truncated) return { state: "partial", observedAt, references };
-  if (unattributed > 0) return { state: "incomplete", observedAt, references };
-  return { state: references.length ? "present" : "missing", observedAt, references };
+  if (truncated) return { state: "partial", observedAt, references, typedReferences };
+  if (unattributed > 0) return { state: "incomplete", observedAt, references, typedReferences };
+  return { state: references.length || typedReferences.length ? "present" : "missing", observedAt, references, typedReferences };
 }
 
 /** Convenience helper for callers that need the raw position view. */

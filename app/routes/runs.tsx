@@ -1,6 +1,6 @@
 import { RunEvidence } from "~/components/RunEvidence";
 import { useEffect, useState } from "react";
-import { useSearchParams } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { readSessionRuns, removeSessionRun, type SessionRun } from "~/lib/session-runs";
 import { GoogleSignIn } from "~/components/GoogleSignIn";
 
@@ -67,6 +67,14 @@ export default function Runs() {
   const query = searchParams.get("q") ?? "";
   const filter = searchParams.get("verdict") ?? "ALL";
   const selectedId = searchParams.get("run");
+  // The list filters are carried into the detail route so "Back to list"
+  // restores exactly the list the operator was looking at.
+  const listSearch = (() => {
+    const next = new URLSearchParams(searchParams);
+    next.delete("run");
+    const value = next.toString();
+    return value ? `?${value}` : "";
+  })();
 
   function loadSession() {
     setSessionRuns(readSessionRuns().map(toRun));
@@ -166,14 +174,15 @@ export default function Runs() {
     <button className="btn secondary" onClick={load}>Refresh</button>
     <div className="row-list">
       {visible.map(r => <div className="row-item" key={r.id}>
-        <button className="btn secondary" onClick={() => openRun(r.id)}>
+        <Link className="btn secondary" to={`/runs/${encodeURIComponent(r.id)}${listSearch ? `${listSearch}&list=${encodeURIComponent(listSearch.replace(/^\?/, ""))}` : ""}`}>
           <span className="mono">{r.createdAt} · {r.result.verdict} · {r.intent?.Symbol ?? "—"}</span>
-        </button>
+        </Link>
+        <button className="btn secondary" onClick={() => openRun(r.id)}>Open</button>
         <button className="btn secondary" onClick={() => del(r.id)}>Delete</button>
       </div>)}
     </div>
     {!visible.length && !error && <p>No matching runs.</p>}
-    {sessionRuns.length > 0 && <p className="notice">Anonymous assessments in this browser session: {sessionRuns.length}. They are never sent to the server and disappear when the session ends.</p>}
+    {sessionRuns.length > 0 && <p className="notice">Anonymous assessments in this browser session: {sessionRuns.length}. These ledger entries are never sent or persisted on the server; the assessment request is processed server-side and is not retained as anonymous history. They disappear when the session ends.</p>}
   </section>;
 
   const detail = <section className="panel" aria-label="Run detail">

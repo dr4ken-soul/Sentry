@@ -98,7 +98,10 @@ export function setRepositoryForTesting(repo: Repository): void {
   globalRepo.__sentryRepositoryOverride = repo;
 }
 
-export interface D1DatabaseLike { prepare(query: string): { bind(...values: unknown[]): D1StatementLike }; }
+export interface D1DatabaseLike {
+  prepare(query: string): { bind(...values: unknown[]): D1StatementLike };
+  batch?(statements: D1StatementLike[]): Promise<unknown[]>;
+}
 export interface D1StatementLike { first<T=unknown>(): Promise<T|null>; all<T=unknown>(): Promise<{results:T[]}>; run(): Promise<{success:boolean}>; }
 export class D1Repository {
   constructor(private db: D1DatabaseLike) {}
@@ -116,5 +119,19 @@ export class D1Repository {
   async issueCredential(ownerId:string,agentId:string,storedHash:string){await this.db.prepare("UPDATE agents SET credential_hash=? WHERE id=? AND owner_id=?").bind(storedHash,agentId,ownerId).run();return{plaintext:"",storedHash};}
   async revokeCredential(ownerId:string,agentId:string){const r=await this.db.prepare("UPDATE agents SET credential_hash=NULL,revoked_at=? WHERE id=? AND owner_id=?").bind(new Date().toISOString(),agentId,ownerId).run();return r.success;}
   async findOwnerByCredential(raw:string,pepper:string){const rows=await this.db.prepare("SELECT owner_id,credential_hash FROM agents WHERE credential_hash IS NOT NULL AND revoked_at IS NULL").bind().all<any>();for(const r of rows.results){if(await verifyCredential(raw,pepper,r.credential_hash))return{ownerId:r.owner_id};}return null;}
-  async deleteAccount(ownerId:string){await this.db.prepare("DELETE FROM runs WHERE owner_id=?").bind(ownerId).run();await this.db.prepare("DELETE FROM policies WHERE owner_id=?").bind(ownerId).run();await this.db.prepare("DELETE FROM agents WHERE owner_id=?").bind(ownerId).run();return true;}
+  async deleteAccount(ownerId:string){
+    const queries = [
+      "DELETE FROM runs WHERE owner_id=?",
+      "DELETE FROM policies WHERE owner_id=?",
+      "DELETE FROM agents WHERE owner_id=?",
+      "DELETE FROM pair_candidate_imports WHERE owner_id=?",
+    ];
+    const statements = queries.map(query => this.db.prepare(query).bind(ownerId));
+    if (this.db.batch) {
+      await this.db.batch(statements);
+    } else {
+      for (const statement of statements) await statement.run();
+    }
+    return true;
+  }
 }

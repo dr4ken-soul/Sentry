@@ -205,6 +205,10 @@ Sentry consumes Centaur as an evidence source. The contract below was verified a
 | Pagination | Forward-only cursor pagination. Advance with `data.meta.nextCursor` while `data.meta.hasMore`. No page numbers, no offset |
 | Page limits | 200 rows generally; 100 source-message groups for the partner feed |
 | Rate allowance | 1000 requests per API key per rolling one-hour window; exhaustion is HTTP `429` with code `RATE_LIMITED` |
+| Approved pair registry | A live assessment requires the maintained **Sentry-approved pair registry**: `SENTRY_PAIR_REGISTRY_VERSION`, `SENTRY_PAIR_REGISTRY_REVIEWED_AT` (a valid date) and `SENTRY_PAIR_REGISTRY_REVIEW_STATUS=approved`. Live, account and agent evaluation FAIL CLOSED (503) when the approved registry is unavailable or unapproved; only the sample endpoint may pass sample-registry context. A live result must never be labelled with the sample fixture |
+| Independent explanation path | `POST /api/explain` returns ONLY `{ status: "available" \| "unavailable" \| "not_requested", text?: string }`. It never returns a verdict and never re-runs the deterministic evaluation, so an AI failure cannot alter the verdict. With no `AI_PROVIDER`/`AI_API_KEY` configured it returns `not_requested` |
+| Save run | An assessment evaluates ONCE, stores the result server-side as a pending run and returns `pendingRunId`. `POST /api/runs/:id/save` promotes that exact pending run for the authenticated owner and never accepts a client-authored result. An anonymous pending run is bound to the session cookie; an unrelated owner receives 404 |
+| Freshness | Present evidence that is not age-scored reports the truthful freshness state `present`. The max-age rule still yields `fresh`, `stale` or `missing` |
 | Live access gate | A single shared gate (`app/lib/centaur-access.ts`) resolves live access for the landing page, the Check live endpoint and the Sources evidence ledger, so the three surfaces can never disagree. Live evidence requires ALL of: `CENTAUR_API_KEY`, `CENTAUR_LIVE_ENABLED=true`, `CENTAUR_ACCESS_TERMS_CONFIRMED=true` (the operator asserts partner access, licence and terms permit this use), `OPERATOR_LEGAL_NAME`, `PRIVACY_CONTACT_EMAIL` and `OPERATOR_LEGAL_ADDRESS`. When any gate is missing the surface reports the truthful unavailable/fallback state and names the missing gates; the application never asserts an access or terms fact on the operator's behalf |
 | Sentry page budget | One evidence read walks at most **25 cursor pages** (`DEFAULT_MAX_PAGES`), i.e. 25 of the 1000 hourly requests and up to 5000 events per read. The budget is deliberately below the provider allowance so a read never exhausts it; a read that reaches the cap reports the truthful `partial` state rather than silently claiming completeness |
 | Documented error statuses | `400 INVALID_CURSOR`, `401 UNAUTHORIZED` / `API_KEY_OWNER_INELIGIBLE`, `403 FORBIDDEN` / `PARTNER_SUSPENDED` / `PARTNER_REQUIRED`, `422 VALIDATION_ERROR` / `AMBIGUOUS_IDENTIFIER` / `BUCKET_LIMIT_EXCEEDED`, `429 RATE_LIMITED`, `503 AUTHENTICATION_UNAVAILABLE`; the position-selection endpoint adds `413` and `504` |
@@ -459,3 +463,13 @@ Stop timers/listeners on route change; abort browser requests when safe; guard s
 - Policy creation starts guided and contains no invented default rules.
 - Check retries preserve intent; AI errors do not hide result; no route can execute an order.
 - Frontend screen order, CSS tokens, data contract and build sequence agree with `FRONTEND_SPEC.md` and `BUILD_GUIDE.md`.
+### Legal publication contract
+
+Each notice is gated independently and its loader returns a 404 plain-text response until every fact it needs is supplied:
+
+| Notice | Required facts |
+|---|---|
+| Privacy | `OPERATOR_LEGAL_NAME`, `OPERATOR_LEGAL_ADDRESS`, `PRIVACY_CONTACT_EMAIL`, `LEGAL_PROCESSORS`, `LEGAL_TRANSFER_LOCATIONS`, `LEGAL_EFFECTIVE_DATE` |
+| Terms | `OPERATOR_LEGAL_NAME`, `OPERATOR_LEGAL_ADDRESS`, `PRIVACY_CONTACT_EMAIL`, `LEGAL_EFFECTIVE_DATE`, `TERMS_GOVERNING_LAW` |
+
+The footer renders each link only when that notice is published, so a published link always resolves and an unpublished notice is never reachable.

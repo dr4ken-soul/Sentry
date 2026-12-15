@@ -248,6 +248,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible { 
 
 @media (prefers-reduced-motion:reduce) {
   *,*::before,*::after { animation:none!important; transition:none!important; scroll-behavior:auto!important }
+  .btn:active,.btn.secondary:active,.segmented button:active { transform:none!important }
   .route-content { opacity:1 }
   [data-motion=one-pass] li { border-top:4px solid var(--action-primary); background:var(--surface-secondary) }
 }

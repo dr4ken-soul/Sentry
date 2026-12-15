@@ -1,22 +1,16 @@
-export type AgentRequestBody = {
-  mode: "agent";
-  policyId: string;
-  intent: {
-    schema: "FIX.4.4:NewOrderSingle@JSONv1";
-    header: { MsgType: "D" };
-    ClOrdID: string;
-    Symbol: string;
-    Side: "1" | "2";
-    TransactTime: string;
-    OrderQty: string;
-    OrdType: "1" | "2";
-    Price?: string;
-    TimeInForce: "0" | "1" | "3" | "4";
-  };
-};
+
+export {
+  agentRequestSchema,
+  agentResponseSchema,
+} from "../../lib/agent-contract";
+export type { AgentRequestBody, AgentResponseBody } from "../../lib/agent-contract";
+
+import { agentRequestSchema, agentResponseSchema } from "../../lib/agent-contract";
+import type { AgentRequestBody } from "../../lib/agent-contract";
+
 
 export function buildAgentRequestBody(policyId: string): AgentRequestBody {
-  return {
+  return agentRequestSchema.parse({
     mode: "agent",
     policyId,
     intent: {
@@ -31,7 +25,7 @@ export function buildAgentRequestBody(policyId: string): AgentRequestBody {
       Price: "60000",
       TimeInForce: "0",
     },
-  };
+  });
 }
 
 export function buildIntegrationExample(policyId = "<YOUR_POLICY_ID>"): string {
@@ -45,18 +39,21 @@ export function buildIntegrationExample(policyId = "<YOUR_POLICY_ID>"): string {
 }
 
 export function buildIntegrationResponseExample(): string {
-  return JSON.stringify({
-    verdict: "ALLOW | HOLD | BLOCK",
-    checks: [{ checkId: "<CHECK_ID>", outcome: "pass | fail | unknown | not_applicable", reason: "<REASON>" }],
-    freshness: { state: "fresh | stale | missing | partial | unavailable | denied | rate_limited | incomplete", fallbackApplied: "ALLOW | HOLD | BLOCK" },
+  const illustrative = agentResponseSchema.parse({
+    verdict: "HOLD",
+    checks: [{ checkId: "<CHECK_ID>", outcome: "unknown", reason: "Illustrative response only" }],
+    freshness: { state: "missing", fallbackApplied: "HOLD" },
     evidence: [],
-    explanation: { status: "not_requested | available | unavailable" },
-    pairRegistry: { version: "<REGISTRY_VERSION>", source: "Sentry approved registry", reviewedAt: "<REVIEW_TIMESTAMP>" },
+    explanation: { status: "not_requested" },
+    pairRegistry: { version: "<REGISTRY_VERSION>", source: "sample fixture", reviewedAt: "<REVIEW_TIMESTAMP>" },
     runId: "<RUN_ID>",
     mode: "agent",
+    ownerId: "<OWNER_ID>",
     policyVersion: 1,
+    fallbackApplied: "HOLD",
     sourceStatus: "<SOURCE_STATUS>",
-  }, null, 2);
+  });
+  return JSON.stringify(illustrative, null, 2);
 }
 
 type ClipboardWriter = { writeText: (text: string) => Promise<void> };

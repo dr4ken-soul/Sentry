@@ -32,7 +32,31 @@ function describeRule(id: RuleId, rule: Rule): string {
   }
 }
 
-export default function Policies() {
+/**
+ * The guided creation flow has three real steps:
+ *   1. the policy identity (name and the evidence fallback),
+ *   2. selecting and configuring rules,
+ *   3. reviewing and saving.
+ *
+ * The reducer is exported so the step machine is verified independently of
+ * the rendering.
+ */
+export type WizardAction = { type: "next" } | { type: "back" } | { type: "goto"; step: number };
+export const WIZARD_STEPS = 3;
+
+export function policyWizardReducer(step: number, action: WizardAction): number {
+  if (action.type === "next") return Math.min(WIZARD_STEPS, step + 1);
+  if (action.type === "back") return Math.max(1, step - 1);
+  return Math.min(WIZARD_STEPS, Math.max(1, action.step));
+}
+
+/**
+ * The presentational policies screen.
+ *
+ * The route component below is a thin wrapper, so the wizard can also be
+ * rendered directly with a chosen step in a test.
+ */
+export function PoliciesView({ initialBuilderStep }: { initialBuilderStep?: number } = {}) {
   const [name, setName] = useState("");
   const [fallback, setFallback] = useState("HOLD");
   const [enabled, setEnabled] = useState<Partial<Record<RuleId, boolean>>>({});
@@ -49,6 +73,7 @@ export default function Policies() {
   const [dirty, setDirty] = useState(false);
   const [selectedRule, setSelectedRule] = useState<RuleId>("PAIR_ALLOWLIST");
   const [pendingSave, setPendingSave] = useState(false);
+  const [builderStep, setBuilderStep] = useState(() => policyWizardReducer(initialBuilderStep ?? 1, { type: "goto", step: initialBuilderStep ?? 1 }));
   const [authenticated, setAuthenticated] = useState(false);
 
   async function load() {
@@ -201,7 +226,7 @@ export default function Policies() {
     </div>
     <div className="workbench">
       <section className="panel">
-        <h2>{editingId ? `Edit policy · v${editingPolicy?.policy.version ?? 1}` : "Guided builder · Step 1 of 3"}</h2>
+        <h2>{editingId ? `Edit policy · v${editingPolicy?.policy.version ?? 1}` : `Guided builder · Step ${builderStep} of ${WIZARD_STEPS}`}</h2>
         {!editingId && <div className="notice" role="status">Choose one rule, configure its value, then repeat for each additional rule. No rule starts enabled.</div>}
         {editingId && <div className="notice" role="status">Editing an existing policy. Saving creates a new version.</div>}
         {pendingSave && <div className="notice" role="status">
@@ -210,17 +235,34 @@ export default function Policies() {
         </div>}
         {dirty && <div className="notice" role="status">Unsaved changes</div>}
         <form data-policy-form onSubmit={save}>
-          <div className="field">
-            <label htmlFor="policy-name">Policy name</label>
-            <input id="policy-name" required value={name} onChange={e => { setName(e.target.value); markDirty(); }} />
-          </div>
-          <div className="field">
-            <label htmlFor="fallback">Missing or stale evidence</label>
-            <select id="fallback" value={fallback} onChange={e => { setFallback(e.target.value); markDirty(); }}>
-              <option>HOLD</option><option>ALLOW</option><option>BLOCK</option>
-            </select>
-          </div>
+          {!editingId && builderStep === 1 && <>
+            <div className="field">
+              <label htmlFor="policy-name">Policy name</label>
+              <input id="policy-name" required value={name} onChange={e => { setName(e.target.value); markDirty(); }} />
+            </div>
+            <div className="field">
+              <label htmlFor="fallback">Missing or stale evidence</label>
+              <select id="fallback" value={fallback} onChange={e => { setFallback(e.target.value); markDirty(); }}>
+                <option>HOLD</option><option>ALLOW</option><option>BLOCK</option>
+              </select>
+            </div>
+            <button type="button" className="btn" onClick={() => setBuilderStep(step => policyWizardReducer(step, { type: "next" }))}>Next: select rules</button>
+          </>}
 
+          {editingId && <>
+            <div className="field">
+              <label htmlFor="policy-name">Policy name</label>
+              <input id="policy-name" required value={name} onChange={e => { setName(e.target.value); markDirty(); }} />
+            </div>
+            <div className="field">
+              <label htmlFor="fallback">Missing or stale evidence</label>
+              <select id="fallback" value={fallback} onChange={e => { setFallback(e.target.value); markDirty(); }}>
+                <option>HOLD</option><option>ALLOW</option><option>BLOCK</option>
+              </select>
+            </div>
+          </>}
+
+          {(!editingId && builderStep >= 2) && <>
           <fieldset>
             <legend>Rule Sheet</legend>
             <p>Select a rule to see its explanation and edit its configured value in context.</p>
@@ -274,9 +316,32 @@ export default function Policies() {
               <input id="max-age" required type="number" min="1" max="31536000" value={maxAge} onChange={e => { setMaxAge(e.target.value); markDirty(); }} />
             </div>}
           </fieldset>
+          {!editingId && <button type="button" className="btn secondary" onClick={() => setBuilderStep(step => policyWizardReducer(step, { type: "back" }))}>Back: policy identity</button>}
+          </>}
 
-          <button className="btn" disabled={saving}>{saving ? "Saving…" : editingId ? "Save new version" : "Create policy"}</button>
+          {(!editingId && builderStep === 3) && <>
+            <fieldset>
+              <legend>Review</legend>
+              <p>Name: <span className="mono">{name || "(not set)"}</span></p>
+              <p>Missing or stale evidence: <span className="mono">{fallback}</span></p>
+              <ul className="rule-summary">
+                {RULE_IDS.filter(id => currentRules[id]?.enabled).map(id => (
+                  <li key={id}><span className="mono">{id}</span> — {describeRule(id, currentRules[id])}</li>
+                ))}
+              </ul>
+              {!RULE_IDS.some(id => currentRules[id]?.enabled) && <p>No rule is enabled. The policy will hold every unresolved check.</p>}
+            </fieldset>
+          </>}
+
+          {(!editingId && builderStep < 3) ? (
+            <button type="button" className="btn" onClick={() => setBuilderStep(step => policyWizardReducer(step, { type: "next" }))}>
+              {builderStep === 1 ? "Next: select rules" : "Next: review and save"}
+            </button>
+          ) : (
+            <button className="btn" disabled={saving}>{saving ? "Saving…" : editingId ? "Save new version" : "Create policy"}</button>
+          )}
           {editingId && <button type="button" className="btn secondary" onClick={() => editingPolicy && restorePolicy(editingPolicy)}>Cancel edit</button>}
+          {!editingId && builderStep === 3 && <button type="button" className="btn secondary" onClick={() => setBuilderStep(step => policyWizardReducer(step, { type: "back" }))}>Back: configure rules</button>}
         </form>
       </section>
 
@@ -298,4 +363,8 @@ export default function Policies() {
       </section>
     </div>
   </div>;
+}
+
+export default function Policies() {
+  return <PoliciesView />;
 }

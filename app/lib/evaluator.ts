@@ -1,4 +1,5 @@
 import type { EvaluationResult, EvidenceState, Policy, TradeIntent, Verdict } from "./types";
+import { repository, type RunMetadata } from "./persistence";
 
 const DECIMAL = /^(0|[1-9]\d*)(\.\d+)?$/;
 export function normalizeSymbol(value: string) {
@@ -18,13 +19,30 @@ export interface EvaluationContext {
   reviewedAt: string;
 }
 
+export interface PairRegistryEnvironment {
+  SENTRY_PAIR_REGISTRY_VERSION?: string;
+  SENTRY_PAIR_REGISTRY_REVIEWED_AT?: string;
+  SENTRY_PAIR_REGISTRY_REVIEW_STATUS?: string;
+}
+
+/** Resolves maintained Sentry registry metadata without inventing facts. */
+export function resolveApprovedPairRegistry(env: PairRegistryEnvironment = process.env as PairRegistryEnvironment): EvaluationContext | undefined {
+  const version = env.SENTRY_PAIR_REGISTRY_VERSION?.trim();
+  const reviewedAt = env.SENTRY_PAIR_REGISTRY_REVIEWED_AT?.trim();
+  const reviewStatus = env.SENTRY_PAIR_REGISTRY_REVIEW_STATUS?.trim().toLowerCase();
+  if (!version || !reviewedAt || reviewStatus !== "approved") return undefined;
+  if (!Number.isFinite(Date.parse(reviewedAt))) return undefined;
+  return { version, source: "Sentry approved registry", reviewedAt };
+}
+
 export function evaluate(
   intent: TradeIntent,
   policy: Policy,
   evidence: { state: EvidenceState; observedAt?: string; references?: EvaluationResult["evidence"] },
   evaluationTime: string,
-  pairRegistry: EvaluationContext = { version: "sample-fixture-v1", source: "sample fixture", reviewedAt: evaluationTime },
+  pairRegistry?: EvaluationContext,
 ): EvaluationResult {
+  if (!pairRegistry) throw new Error("An explicit pair-registry context is required");
   const checks: EvaluationResult["checks"]=[]; const symbol=normalizeSymbol(intent.Symbol); const r=policy.rules;
   const pairRule=r.PAIR_ALLOWLIST;
   const pairMissing=configuredRule(pairRule,pairRule.allowedPairs);
@@ -44,7 +62,7 @@ export function evaluate(
   const cap=notionalRule.enabled&&intent.OrdType==="2"&&!notionalMissing&&notional?cmp(notional,notionalRule.maxLimitNotional!)>0:false;
   checks.push({checkId:"MAX_LIMIT_NOTIONAL",outcome:!notionalRule.enabled||intent.OrdType!=="2"?"not_applicable":notionalMissing?"unknown":cap?"fail":"pass",reason:intent.OrdType!=="2"?"Not applicable to market orders":!notionalRule.enabled?"Rule is not enabled":notionalMissing?"Maximum limit notional is not configured":cap?`Limit notional ${notional} exceeds the configured cap`:`Limit notional ${notional} is within the configured cap`});
 
-  let freshness: EvaluationResult["freshness"]={state:evidence.state==="present"?"missing":evidence.state};
+  let freshness: EvaluationResult["freshness"]={state:evidence.state==="present"?"present":evidence.state};
   if(r.CENTAUR_EVIDENCE_MAX_AGE.enabled&&r.CENTAUR_EVIDENCE_MAX_AGE.maxAgeSeconds) {
     const age=evidence.observedAt?ageSeconds(evidence.observedAt,evaluationTime):undefined;
     freshness=age===undefined?{state:"missing"}:{state:age<=r.CENTAUR_EVIDENCE_MAX_AGE.maxAgeSeconds?"fresh":"stale",observedAt:evidence.observedAt,ageSeconds:age,maxAgeApplied:r.CENTAUR_EVIDENCE_MAX_AGE.maxAgeSeconds};
@@ -67,4 +85,52 @@ export function evaluate(
   else if(fallbackApplied==="ALLOW") { const nonEvidenceUnknown=checks.some(c=>c.outcome==="unknown"&&c.checkId!=="CENTAUR_EVIDENCE_REQUIRED"&&c.checkId!=="CENTAUR_EVIDENCE_MAX_AGE"); verdict=nonEvidenceUnknown?"HOLD":"ALLOW"; }
   else if(checks.some(c=>c.outcome==="unknown")) verdict="HOLD";
   return {runId:crypto.randomUUID(),verdict,checks,freshness,evidence:evidence.references??(evidence.state==="present"?[{sourceType:"SAMPLE DATA",sourceAt:evidence.observedAt,attribution:"Synthetic Sentry fixture"}]:[]),explanation:{status:"not_requested"},pairRegistry};
+}
+
+export interface PendingRun {
+  id: string;
+  anonymousId?: string;
+  ownerId?: string;
+  result: EvaluationResult;
+  metadata: RunMetadata;
+  createdAt: string;
+}
+
+const pending = new Map<string, PendingRun>();
+const ANONYMOUS_COOKIE = "sentry_pending_identity";
+
+function cookieValue(request: Request, name: string): string | undefined {
+  for (const cookie of request.headers.get("cookie")?.split(";") ?? []) {
+    const [key, ...rest] = cookie.trim().split("=");
+    if (key === name) return decodeURIComponent(rest.join("="));
+  }
+  return undefined;
+}
+
+export function anonymousIdentity(request: Request): { id: string; setCookie?: string } {
+  const existing = cookieValue(request, ANONYMOUS_COOKIE);
+  if (existing) return { id: existing };
+  const id = crypto.randomUUID();
+  return { id, setCookie: `${ANONYMOUS_COOKIE}=${encodeURIComponent(id)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=86400` };
+}
+
+export function createPendingRun(result: EvaluationResult, metadata: RunMetadata, ownerId?: string, anonymousId?: string): PendingRun {
+  const record: PendingRun = { id: crypto.randomUUID(), ownerId, anonymousId, result, metadata, createdAt: new Date().toISOString() };
+  pending.set(record.id, record);
+  return record;
+}
+
+export function getPendingRun(id: string): PendingRun | undefined {
+  return pending.get(id);
+}
+
+export async function promotePendingRun(id: string, ownerId: string, request: Request) {
+  const record = pending.get(id);
+  if (!record) return null;
+  const sameOwner = record.ownerId === ownerId;
+  const sameAnonymousSession = !record.ownerId && record.anonymousId === cookieValue(request, ANONYMOUS_COOKIE);
+  if (!sameOwner && !sameAnonymousSession) return null;
+  const run = await repository.createRun(ownerId, record.result, record.metadata);
+  pending.delete(id);
+  return run;
 }

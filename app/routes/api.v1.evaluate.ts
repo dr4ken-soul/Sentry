@@ -1,8 +1,9 @@
 import type { Route } from "./+types/api.v1.evaluate";
-import { parseIntent } from "~/lib/validation";
-import { evaluate } from "~/lib/evaluator";
+import { agentRequestSchema } from "~/lib/agent-contract";
+import { evaluate, resolveApprovedPairRegistry } from "~/lib/evaluator";
 import { repository } from "~/lib/persistence";
 import { resolveCentaurEvidence } from "~/lib/centaur";
+import { resolveCentaurAccess } from "~/lib/centaur-access";
 
 export async function action({ request }: Route.ActionArgs) {
   const auth = request.headers.get("authorization");
@@ -13,14 +14,44 @@ export async function action({ request }: Route.ActionArgs) {
   const owner = await repository.findOwnerByCredential(raw, pepper);
   if (!owner) return Response.json({ error: "Invalid or revoked credential" }, { status: 401 });
   try {
-    const body = await request.json() as { intent?: unknown; policyId?: string; mode?: string };
-    const intent = parseIntent(body.intent);
-    if (body.mode !== "agent") return Response.json({ error: "Agent requests require mode=agent" }, { status: 400 });
+    const raw = await request.json() as unknown;
+    const parsed = agentRequestSchema.safeParse(raw);
+    if (!parsed.success) return Response.json({ error: "Agent requests require mode=agent, a policyId and a valid intent" }, { status: 400 });
+    const body = parsed.data;
+    const intent = body.intent;
     const policies = await repository.listPolicies(owner.ownerId);
     const policy = policies.find(p => p.id === body.policyId || p.policy.id === body.policyId);
     if (!policy) return Response.json({ error: "A policy owned by this credential is required" }, { status: 403 });
-    const evidence = await resolveCentaurEvidence({apiKey:process.env.CENTAUR_API_KEY??"",liveEnabled:process.env.CENTAUR_LIVE_ENABLED==="true",assetRef: intent.Symbol.split("/")[0]});
-    const result = evaluate(intent, policy.policy, evidence, new Date().toISOString());
+
+    const liveAccess = resolveCentaurAccess(process.env);
+    if (!liveAccess.allowed) {
+      return Response.json({
+        error: "Live Centaur access is unavailable",
+        mode: "agent",
+        ownerId: owner.ownerId,
+        liveAvailable: false,
+        sourceStatus: "unavailable",
+        reason: `Live Centaur access is unavailable until the operator confirms credentials, enablement, account access, licence and terms. Missing: ${liveAccess.missing.join(", ")}.`,
+      }, { status: 503, headers: { "cache-control": "no-store" } });
+    }
+    const pairRegistry = resolveApprovedPairRegistry();
+    if (!pairRegistry) {
+      return Response.json({
+        error: "Approved pair registry is unavailable",
+        mode: "agent",
+        ownerId: owner.ownerId,
+        liveAvailable: true,
+        sourceStatus: "unavailable",
+        reason: "The maintained Sentry-approved pair registry is unavailable, so a live assessment cannot be evaluated.",
+      }, { status: 503, headers: { "cache-control": "no-store" } });
+    }
+
+    const evidence = await resolveCentaurEvidence({
+      apiKey: process.env.CENTAUR_API_KEY!,
+      liveEnabled: true,
+      assetRef: intent.Symbol.split("/")[0],
+    });
+    const result = evaluate(intent, policy.policy, evidence, new Date().toISOString(), pairRegistry);
     const run = await repository.createRun(owner.ownerId, result, { intent, policyVersion: policy.policy.version, fallbackApplied: result.freshness.fallbackApplied });
     return Response.json({ ...result, runId: run.id, mode: "agent", ownerId: owner.ownerId, policyVersion: policy.policy.version, fallbackApplied: result.freshness.fallbackApplied, sourceStatus: evidence.state }, { headers: { "cache-control": "no-store" } });
   } catch (e) { return Response.json({ error: e instanceof Error ? e.message : "Invalid request" }, { status: 400 }); }

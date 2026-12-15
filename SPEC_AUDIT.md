@@ -41,6 +41,15 @@ Status: **PARTIAL** — implementation fixes pass local gates and the public pro
 | Single shared live-access gate | PASS | `app/lib/centaur-access.test.ts`; the landing live branch, `POST /api/checks/live` and the Sources evidence ledger all resolve access through `app/lib/centaur-access.ts`, so they cannot disagree |
 | Legal documents are unpublished until the operator facts exist | PASS | `app/routes/legal-routes.test.ts`, `app/components/LegalLinks.tsx`; the routes are unregistered, the footer renders no links, and the modules state they are unpublished working drafts |
 | Runs detail carries the stored evidence | PASS | `app/lib/session-runs-evidence.test.ts`; evidence references, pair-registry provenance, freshness and explanation state are persisted with the session run and rendered through the shared `app/components/RunEvidence.tsx` |
+| Landing interactive forms run end to end | PASS | `app/components/landing/landing-action.test.ts`; both forms send `policyId` and a behavioural test asserts HTTP 200 and a deterministic verdict |
+| One shared live-access gate on EVERY live-capable route | PASS | `app/routes/server-audit-gaps.test.ts`; `/api/checks`, `/api/v1/evaluate` and `/api/evidence/:reference` are gated like `/api/checks/live`, and a negative test proves no live provider call happens without the terms/legal facts |
+| Live results report the approved registry, never the sample fixture | PASS | `app/lib/evaluator.ts` `resolveApprovedPairRegistry()`; live/account/agent evaluation fails closed with 503 without `SENTRY_PAIR_REGISTRY_*` |
+| Independent explanation path | PASS | `app/routes/api.explain.ts`; returns only `{ status, text? }`, never a verdict, and never re-runs the evaluation |
+| Save run persists the reviewed result | PASS | `app/routes/server-audit-gaps.test.ts`; the assessment returns `pendingRunId` and `POST /api/runs/:id/save` promotes that exact result, rejecting another owner |
+| Legal notices publish only with every required fact | PASS | `app/routes/legal-routes.test.ts`; the routes are registered so a published link resolves, and each loader returns 404 until its own facts are supplied |
+| Policies guided builder is a real three-step flow | PASS | `app/routes/policies-wizard.test.tsx`; `policyWizardReducer` drives Step 1 of 3 -> 2 -> 3 with next/back controls |
+| Runs detail is a distinct URL | PASS | `app/routes/runs-detail.test.tsx`; `/runs/:runId` renders the verdict and evidence and returns to the filtered list |
+| Sources is scoped and distinguishes event/message/position/trade-view identity | PASS | `app/lib/centaur-typed-references.test.ts`, `app/routes/sources-context.test.ts` |
 | Required motion system present | PASS | `app/styles/app.css.test.ts`; 120ms shared transition, 160ms base transition and a 120ms route-opacity transition with focus moved to the new route heading, all disabled under `prefers-reduced-motion` |
 
 ## FRONTEND_SPEC gap closure (verified 2026-12-15)
