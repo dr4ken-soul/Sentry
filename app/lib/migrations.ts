@@ -21,7 +21,10 @@ CREATE INDEX IF NOT EXISTS idx_runs_owner ON runs(owner_id);
 CREATE INDEX IF NOT EXISTS idx_agents_owner ON agents(owner_id);
 CREATE INDEX IF NOT EXISTS session_userId_idx ON session("userId");
 CREATE INDEX IF NOT EXISTS account_userId_idx ON account("userId");
-CREATE INDEX IF NOT EXISTS verification_identifier_idx ON verification(identifier);`,
+CREATE INDEX IF NOT EXISTS verification_identifier_idx ON verification(identifier);
+CREATE TABLE IF NOT EXISTS pair_candidate_imports (symbol TEXT NOT NULL, exchange_id TEXT NOT NULL, owner_id TEXT NOT NULL, observed_at TEXT, fetched_at TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pending', reviewed_at TEXT, PRIMARY KEY (symbol, exchange_id, owner_id));
+CREATE INDEX IF NOT EXISTS idx_pair_candidate_imports_status ON pair_candidate_imports(status);
+CREATE INDEX IF NOT EXISTS idx_pair_candidate_imports_owner ON pair_candidate_imports(owner_id);`,
   },
 ];
 

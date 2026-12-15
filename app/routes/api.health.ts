@@ -1,2 +1,21 @@
 import type { Route } from "./+types/api.health";
-export async function loader(_:Route.LoaderArgs){return Response.json({status:"ok",configured:{betterAuth:Boolean(process.env.BETTER_AUTH_SECRET),google:Boolean(process.env.GOOGLE_CLIENT_ID&&process.env.GOOGLE_CLIENT_SECRET),centaur:Boolean(process.env.CENTAUR_API_KEY),coingecko:Boolean(process.env.COINGECKO_API_KEY),database:Boolean(process.env.DB)}});}
+import { resolveDatabaseConfig } from "~/lib/database-url";
+import { lastBootstrapState } from "~/lib/schema-bootstrap.server";
+
+export async function loader(_: Route.LoaderArgs) {
+  const config = resolveDatabaseConfig(process.env);
+  return Response.json({
+    status: "ok",
+    configured: {
+      betterAuth: Boolean(process.env.BETTER_AUTH_SECRET),
+      google: Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET),
+      centaur: Boolean(process.env.CENTAUR_API_KEY),
+      coingecko: Boolean(process.env.COINGECKO_API_KEY),
+      // The durable database is the one the app actually uses. `DB` is the
+      // Cloudflare D1 binding and is not set on Vercel.
+      database: config.mode === "postgres" || Boolean(process.env.DB),
+      databaseProvider: config.provider,
+      databaseSchema: lastBootstrapState,
+    },
+  });
+}

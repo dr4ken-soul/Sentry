@@ -52,6 +52,9 @@ Status: **PARTIAL** — implementation fixes pass local gates and the public pro
 | Sources is scoped and distinguishes event/message/position/trade-view identity | PASS | `app/lib/centaur-typed-references.test.ts`, `app/routes/sources-context.test.ts` |
 | Adversarial boundary checks | PASS | `app/routes/adversarial-boundaries.test.ts`; no route that reads live evidence may skip the shared gate, the sample path still works with live mode off and no approved registry, an unauthenticated caller cannot save a pending run, a client-authored result is ignored by save, and the explanation endpoint never returns a verdict |
 | Account deletion agrees across every repository | PASS | `app/lib/deletion-consistency.test.ts`; Postgres, D1 and in-memory all remove runs, policies, agents and pair candidates, and the owner id stays parameterised |
+| Durable Postgres schema is complete | PASS | `app/lib/postgres-schema-completeness.test.ts`; every table the repository writes to is created, including `pair_candidate_imports`, which was missing from the Postgres migration |
+| The schema is applied by the deployed app itself | PASS | `app/lib/schema-bootstrap.server.ts`; the boot applies the idempotent migrations once per cold start using the session-mode URL, because the Vercel CLI deliberately refuses to read secret values |
+| The health endpoint reports the real database state | PASS | `app/routes/api.health.ts`; it reports the durable database actually in use, its provider and the schema bootstrap state, instead of the unused D1 `DB` variable |
 | Required motion system present | PASS | `app/styles/app.css.test.ts`; 120ms shared transition, 160ms base transition and a 120ms route-opacity transition with focus moved to the new route heading, all disabled under `prefers-reduced-motion` |
 
 ## FRONTEND_SPEC gap closure (verified 2026-12-15)
