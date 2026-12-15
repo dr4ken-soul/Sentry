@@ -42,6 +42,49 @@ Status: **PARTIAL** — implementation fixes pass local gates and the public pro
 | Legal documents are unpublished until the operator facts exist | PASS | `app/routes/legal-routes.test.ts`, `app/components/LegalLinks.tsx`; the routes are unregistered, the footer renders no links, and the modules state they are unpublished working drafts |
 | Runs detail carries the stored evidence | PASS | `app/lib/session-runs-evidence.test.ts`; evidence references, pair-registry provenance, freshness and explanation state are persisted with the session run and rendered through the shared `app/components/RunEvidence.tsx` |
 | Required motion system present | PASS | `app/styles/app.css.test.ts`; 120ms shared transition, 160ms base transition and a 120ms route-opacity transition with focus moved to the new route heading, all disabled under `prefers-reduced-motion` |
+
+## FRONTEND_SPEC gap closure (verified 2026-12-15)
+
+A strict line-by-line audit of `FRONTEND_SPEC.md` against the shipped frontend found 32 gaps (10 BLOCKER, 17 MAJOR, 5 MINOR). The full report is in `.research/frontend-audit.md`. All 32 are now closed and each closure was verified against the shipped source:
+
+| # | Gap | Severity | Closed by |
+|---|---|---|---|
+| 1 | Landing had no separate LIVE CENTAUR branch | BLOCKER | `app/routes/home.tsx`, `app/components/landing/live-state.ts` — server-gated branch that reports the truthful unavailable/fallback state and never fabricates a live verdict |
+| 2 | Landing reading order collapsed into one panel | MAJOR | `app/routes/home.tsx` — distinct ordered sections: hero, branches, provenance, gate sequence, advisory boundary, closing CTA |
+| 3 | Desktop Gate Rail was a horizontal header | BLOCKER | `app/styles/app.css` — persistent 240px vertical spine at >=1024px; mobile keeps the compact strip |
+| 4 | Active nav changed colour only | MAJOR | `app/styles/app.css` — `font-weight:800` plus a connected rule |
+| 5 | Check had no policy selection | BLOCKER | `app/routes/check.tsx`, `app/routes/api.checks.sample.ts`, `app/routes/api.checks.live.ts` — `policyId` required and owner-scoped |
+| 6 | Live endpoint had no access/licence/terms gate | BLOCKER | `app/lib/centaur-access.ts` — one shared gate used by every surface |
+| 7 | Result omitted evidence, provenance and explanation | BLOCKER | `app/routes/check.tsx` — Evidence, Pair registry, Freshness and Explanation sections |
+| 8 | Explanation failure cleared the deterministic result | MAJOR | `app/routes/check.tsx` — the result is never cleared before a request; explanation state is independent |
+| 9 | No Save run action or onboarding handoff | BLOCKER | `app/routes/check.tsx` — Save run, why authentication is needed, and a server-validated resume |
+| 10 | Runs detail was not URL-addressable | MAJOR | `app/routes/runs.tsx` — `?run=`, `?q=`, `?verdict=` with restored filters and scroll position |
+| 11 | Runs detail omitted evidence | MAJOR | `app/lib/session-runs.ts`, `app/components/RunEvidence.tsx` — evidence, provenance, freshness and explanation persisted and rendered |
+| 12 | Policies could not start onboarding | BLOCKER | `app/routes/policies.tsx` — Google sign-in at the 401 with the draft retained and the save resumed |
+| 13 | Policy edits were not marked unsaved | MAJOR | `app/routes/policies.tsx` — dirty marker and Cancel restores the saved policy |
+| 14 | Policies had no guided builder or contextual rule editing | MAJOR | `app/routes/policies.tsx` — 3-step guided builder and selectable Rule Sheet rows with in-context controls |
+| 15 | Sources was a status page, not an evidence ledger | BLOCKER | `app/routes/sources.tsx` — list/detail ledger with `?source=`, sanitized content, attribution and original links |
+| 16 | Sources omitted registry and candidate provenance | MAJOR | `app/routes/sources.tsx` — separate CONFIGURATION and CANDIDATE SOURCE sections |
+| 17 | Integrate steps did not follow the spec order | MAJOR | `app/routes/integrate.tsx` — boundary, onboarding, agent, credential, example, test, revoke |
+| 18 | No credential copy action or secure-storage warning | BLOCKER | `app/routes/integrate.tsx`, `app/components/integrate/integration-helpers.ts` |
+| 19 | Request example was not the real schema | MAJOR | `app/routes/integrate.tsx` — `buildAgentRequestBody()` against the real contract |
+| 20 | Credential input missing; guidance was wrong | MAJOR | `app/routes/integrate.tsx` — in-memory credential input and corrected guidance links |
+| 21 | No skip link | MAJOR | `app/components/AppShell.tsx` |
+| 22 | No route focus management | MAJOR | `app/components/AppShell.tsx` — focus moves to the new route heading, no focus trap |
+| 23 | Verdict relied on colour alone | MAJOR | `app/components/Verdict.tsx`, `app/styles/app.css` — circle, diamond and double-border square cues |
+| 24 | Design tokens drifted from the spec | MAJOR | `app/styles/app.css` — exact §4 token names and values |
+| 25 | Button recipe wrong | MINOR | `app/styles/app.css` — `font:600 14px/1.2 var(--font-sans)` |
+| 26 | Status chip recipe wrong | MINOR | `app/styles/app.css` — exact §4 chip recipe |
+| 27 | Data values did not wrap | MINOR | `app/styles/app.css` — `overflow-wrap:anywhere` |
+| 28 | Responsive gutters were 16px everywhere | MAJOR | `app/styles/app.css` — 16/20/24/32px at the 480px and 768px boundaries |
+| 29 | The required motion system was absent | MAJOR | `app/styles/app.css` — 120ms shared transition, 160ms base transition, 120ms route-opacity transition, all disabled under `prefers-reduced-motion` |
+| 30 | Privacy/terms published before the legal facts exist | BLOCKER | `app/routes.ts`, `app/components/LegalLinks.tsx`, `app/root.tsx` — unregistered until publication is allowed |
+| 31 | The full advisory disclosure was missing | MAJOR | `app/components/AppShell.tsx`, `app/routes/home.tsx` — exact §2 wording in the footer and on the landing page |
+| 32 | The live gate was implemented twice with different names and the Sources ledger was not gated | BLOCKER (integration) | `app/lib/centaur-access.ts` — one shared gate; the landing page, the Check live endpoint and the Sources ledger cannot disagree |
+
+### Motion determination
+
+The specification **requires** restrained motion rather than forbidding it (§1 Gate 6, §7). Before this pass the stylesheet contained exactly one keyframe (`gate-trace-once`), one transform (pressed-button `translateY(1px)`) and **zero ordinary transitions**, so the required 120ms shared transition, 160ms base transition and 120ms route-opacity transition were absent. All three are now present, the Gate Trace remains one-pass and event-driven, and `prefers-reduced-motion` reduces every transition and animation to a static state.
 | CoinGecko pair-candidate importer | PASS locally (needs key + terms flag) | `app/lib/coingecko-client.ts`, `app/lib/pair-registry.ts`, `app/lib/pair-importer.ts`, `app/routes/api.pair-candidates.ts` |
 | Importer reads only approved exchanges, every page | PASS | `app/lib/pair-importer.test.ts`; explicit `COINGECKO_APPROVED_EXCHANGES` allowlist, empty list means no provider call, cursor-free page loop with a 50-page cap |
 | Importer candidates persist durably and are owner-scoped | PASS | `app/lib/pair-candidate-storage.test.ts`; `repository.upsertPairCandidate` / `listPairCandidates` / `reviewPairCandidate` / `prunePairCandidates` in both the in-memory and Postgres repositories, and account deletion removes them |
