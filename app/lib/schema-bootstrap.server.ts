@@ -1,5 +1,5 @@
 import { resolveDatabaseConfig, resolvePostgresPoolOptions } from "./database-url";
-import { runMigrations, postgresMigrations } from "./migrations";
+import { runMigrations, runMigrationsInAutocommit, postgresMigrations } from "./migrations";
 
 /**
  * Boot-time schema bootstrap.
@@ -38,12 +38,9 @@ async function applySchema(): Promise<BootstrapState> {
   const url = config.directConnectionString;
   if (!url) return "skipped";
 
-  // DDL cannot run through a transaction-mode pooler, so the session/direct
-  // URL is required here.
-  if (url.includes(":6543") && url === config.connectionString) {
-    report("error", "DATABASE_URL_UNPOOLED is required to apply the schema; skipping the boot migration.");
-    return "skipped";
-  }
+  // A transaction-mode pooler (Supabase's port 6543) cannot run an explicit
+  // transaction, so the migrations are applied in autocommit instead.
+  const transactionPooler = url.includes(":6543");
 
   try {
     const { Pool } = await import("pg");
@@ -55,7 +52,8 @@ async function applySchema(): Promise<BootstrapState> {
       ...(options.poolMode === "transaction" ? { options: "-c statement_cache_mode=never" } : {}),
     } as never);
     try {
-      await runMigrations(pool as never, postgresMigrations);
+      if (transactionPooler) await runMigrationsInAutocommit(pool as never, postgresMigrations);
+      else await runMigrations(pool as never, postgresMigrations);
       report("info", "database schema is up to date");
       return "ok";
     } finally {
