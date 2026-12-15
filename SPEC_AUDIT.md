@@ -50,6 +50,8 @@ Status: **PARTIAL** — implementation fixes pass local gates and the public pro
 | Policies guided builder is a real three-step flow | PASS | `app/routes/policies-wizard.test.tsx`; `policyWizardReducer` drives Step 1 of 3 -> 2 -> 3 with next/back controls |
 | Runs detail is a distinct URL | PASS | `app/routes/runs-detail.test.tsx`; `/runs/:runId` renders the verdict and evidence and returns to the filtered list |
 | Sources is scoped and distinguishes event/message/position/trade-view identity | PASS | `app/lib/centaur-typed-references.test.ts`, `app/routes/sources-context.test.ts` |
+| Adversarial boundary checks | PASS | `app/routes/adversarial-boundaries.test.ts`; no route that reads live evidence may skip the shared gate, the sample path still works with live mode off and no approved registry, an unauthenticated caller cannot save a pending run, a client-authored result is ignored by save, and the explanation endpoint never returns a verdict |
+| Account deletion agrees across every repository | PASS | `app/lib/deletion-consistency.test.ts`; Postgres, D1 and in-memory all remove runs, policies, agents and pair candidates, and the owner id stays parameterised |
 | Required motion system present | PASS | `app/styles/app.css.test.ts`; 120ms shared transition, 160ms base transition and a 120ms route-opacity transition with focus moved to the new route heading, all disabled under `prefers-reduced-motion` |
 
 ## FRONTEND_SPEC gap closure (verified 2026-12-15)
