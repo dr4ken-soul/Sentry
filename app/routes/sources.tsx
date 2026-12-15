@@ -38,6 +38,7 @@ export async function loader({ request }: Route.LoaderArgs) {
   // whether live evidence may be used.
   const liveAccess = resolveCentaurAccess(process.env);
   const liveEnabled = liveAccess.allowed;
+  const liveModeEnabled = process.env.CENTAUR_LIVE_ENABLED === "true";
   const apiKey = process.env.CENTAUR_API_KEY ?? "";
   const owner = await ownerIdFromSession(request);
   const candidates: Candidate[] = owner ? await repository.listPairCandidates(owner) : [];
@@ -51,6 +52,7 @@ export async function loader({ request }: Route.LoaderArgs) {
       references: [] as SourceReference[],
       selectedContent: undefined,
       liveEnabled,
+      liveModeEnabled,
       candidates,
       registry: { version: process.env.SENTRY_PAIR_REGISTRY_VERSION ?? "unavailable", reviewedAt: process.env.SENTRY_PAIR_REGISTRY_REVIEWED_AT, reviewStatus: process.env.SENTRY_PAIR_REGISTRY_REVIEW_STATUS ?? "unavailable" },
     };
@@ -103,7 +105,7 @@ function useMobile(): boolean {
 }
 
 export default function Sources() {
-  const { state, label, observedAt, references, selectedContent, liveEnabled, candidates, registry } = useLoaderData<typeof loader>();
+  const { state, label, observedAt, references, selectedContent, liveEnabled, liveModeEnabled, candidates, registry } = useLoaderData<typeof loader>();
   const [searchParams, setSearchParams] = useSearchParams();
   const mobile = useMobile();
   const selectedId = searchParams.get("source");
@@ -129,7 +131,8 @@ export default function Sources() {
       <li>State: <span className="mono">{state}</span></li>
       <li>Attributed references: {references.length}</li>
       <li>Last observation: {observedAt ? <span className="mono">{observedAt}</span> : "—"}</li>
-      <li>Live mode: {liveEnabled ? "enabled" : "disabled"}</li>
+      <li>Live mode: {liveModeEnabled ? "enabled" : "disabled"}</li>
+      <li>Live access: {liveEnabled ? "available" : "unavailable"}</li>
     </ul>
     <div className="row-list">
       {references.map((reference, index) => <div className="row-item" key={reference.sourceId ?? `${reference.sourceType}-${index}`}>

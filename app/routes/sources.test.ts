@@ -27,4 +27,11 @@ describe("Sources provenance separation", () => {
     expect(source).toContain("Original source");
     expect(source).toContain("Back to list");
   });
+
+  it("distinguishes the operator enablement switch from the full live access gate", async () => {
+    const source = await readFile("app/routes/sources.tsx", "utf8");
+    expect(source).toContain("Live mode:");
+    expect(source).toContain("Live access:");
+    expect(source).toContain("liveModeEnabled");
+  });
 });
