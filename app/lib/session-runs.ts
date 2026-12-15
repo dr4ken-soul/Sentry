@@ -1,9 +1,27 @@
+/**
+ * A permitted evidence reference.
+ *
+ * Only metadata is retained: attribution, the original source link and the
+ * source timestamp. Source text is never written to the session ledger.
+ */
+export interface SessionEvidence {
+  sourceType: string;
+  sourceId?: string;
+  url?: string;
+  attribution?: string;
+  sourceAt?: string;
+}
+
 export interface SessionRun {
   id: string;
   createdAt: string;
   verdict: string;
   symbol?: string;
   checks?: Array<{ checkId: string; outcome: string; reason: string }>;
+  evidence?: SessionEvidence[];
+  explanation?: { status: "not_requested" | "available" | "unavailable"; text?: string };
+  pairRegistry?: { version: string; source: "sample fixture" | "Sentry approved registry"; reviewedAt: string };
+  freshness?: { state?: string; ageSeconds?: number; fallbackApplied?: string };
 }
 
 export const SESSION_RUNS_KEY = "sentry:session-runs";

@@ -77,6 +77,18 @@ These were researched against the vendors' own documentation and are implemented
 - Commercial use requires a paid plan and visible CoinGecko attribution. The importer stays off until `COINGECKO_TERMS_ACCEPTED=true`.
 - Implementation: `app/lib/coingecko-client.ts`, `app/lib/pair-registry.ts`. Research record: `.research/coingecko-contract.md`.
 
+### Live evidence access gate
+
+- One shared gate lives in `app/lib/centaur-access.ts` and is used by the landing live branch, `POST /api/checks/live` and the Sources evidence ledger. Never add a second, surface-specific gate.
+- Live access requires `CENTAUR_API_KEY`, `CENTAUR_LIVE_ENABLED=true`, `CENTAUR_ACCESS_TERMS_CONFIRMED=true`, `OPERATOR_LEGAL_NAME`, `PRIVACY_CONTACT_EMAIL` and `OPERATOR_LEGAL_ADDRESS`.
+- `CENTAUR_ACCESS_TERMS_CONFIRMED=true` is the operator asserting that the Centaur partner access, licence and terms permit this use. The application must never set it on the operator's behalf and must never invent an access, licence or terms fact.
+- When a gate is missing, report the truthful unavailable/fallback state and name the missing gates. Never substitute sample evidence into a live path and never fabricate a live verdict.
+
+### Legal publication rule
+
+- The privacy notice and the terms are published only when `OPERATOR_LEGAL_NAME`, `PRIVACY_CONTACT_EMAIL` and `OPERATOR_LEGAL_ADDRESS` are all supplied. Until then the routes are unregistered, the footer renders no legal links (`app/components/LegalLinks.tsx`), and the modules state that they are unpublished working drafts.
+- The root loader ships the legal values to the client only once publication is allowed.
+
 ### Google OAuth publishing status
 
 - The consent screen must be **External** and **published to "In production"** (the **Publish app** button), not left in Testing.

@@ -3,16 +3,72 @@ import { parseIntent } from "~/lib/validation";
 import { evaluate } from "~/lib/evaluator";
 import { samplePolicy } from "~/lib/policy";
 import { resolveCentaurEvidence } from "~/lib/centaur";
+import { resolveCentaurAccess } from "~/lib/centaur-access";
+import { repository } from "~/lib/persistence";
+import { ownerIdFromSession } from "~/lib/session.server";
+
+/**
+ * Live access is enabled only by the complete operator-controlled gate.
+ * No client flag can unlock it and no legal value is fabricated.
+ */
+export function liveAccessConfigured(env: NodeJS.ProcessEnv = process.env) {
+  return resolveCentaurAccess(env).allowed;
+}
+
+async function resolvePolicy(request: Request, policyId: string) {
+  if (policyId === samplePolicy.id) return samplePolicy;
+  const owner = await ownerIdFromSession(request);
+  if (!owner) return null;
+  const stored = await repository.getPolicy(owner, policyId);
+  return stored?.policy ?? null;
+}
 
 export async function action({ request }: Route.ActionArgs) {
   try {
-    const intent = parseIntent((await request.json() as { intent?: unknown }).intent);
-    const evidence = await resolveCentaurEvidence({apiKey:process.env.CENTAUR_API_KEY??"",liveEnabled:process.env.CENTAUR_LIVE_ENABLED==="true",assetRef: intent.Symbol.split("/")[0]});
-    const result = evaluate(intent, samplePolicy, evidence, new Date().toISOString());
+    const body = await request.json() as { intent?: unknown; policyId?: string; save?: boolean };
+    const intent = parseIntent(body.intent);
+    if (!body.policyId) return Response.json({ error: "A policy selection is required" }, { status: 400 });
+    const policy = await resolvePolicy(request, body.policyId);
+    if (!policy) return Response.json({ error: "The selected policy is not available to this caller" }, { status: 403 });
+
+    if (!liveAccessConfigured()) {
+      const unavailableEvidence = { state: "unavailable" as const };
+      const fallback = evaluate(intent, policy, unavailableEvidence, new Date().toISOString());
+      return Response.json({
+        ...fallback,
+        mode: "live",
+        policyId: policy.id,
+        liveAvailable: false,
+        sourceStatus: "unavailable",
+        reason: "Live Centaur access is unavailable until the operator confirms credentials, enablement, account access, licence and terms.",
+      }, { status: 503, headers: { "cache-control": "no-store" } });
+    }
+
+    const evidence = await resolveCentaurEvidence({
+      apiKey: process.env.CENTAUR_API_KEY!,
+      liveEnabled: true,
+      assetRef: intent.Symbol.split("/")[0],
+    });
+    const result = evaluate(intent, policy, evidence, new Date().toISOString());
+    if (body.save) {
+      const owner = await ownerIdFromSession(request);
+      if (!owner) return Response.json({ error: "Authentication required" }, { status: 401 });
+      const run = await repository.createRun(owner, result, { intent, policyVersion: policy.version, fallbackApplied: result.freshness.fallbackApplied });
+      return Response.json({ ...result, mode: "live", policyId: policy.id, liveAvailable: true, sourceStatus: evidence.state, runId: run.id, saved: true }, { status: 201, headers: { "cache-control": "no-store" } });
+    }
     const unavailable = evidence.state !== "present" && evidence.state !== "partial";
     const status = unavailable ? 503 : 200;
-    return Response.json({ ...result, mode: "live", sourceStatus: evidence.state, reason: unavailable ? "Centaur evidence is not currently available." : undefined }, { status, headers: { "cache-control": "no-store" } });
-  } catch (e) { return Response.json({ error: e instanceof Error ? e.message : "Invalid request" }, { status: 400 }); }
+    return Response.json({
+      ...result,
+      mode: "live",
+      policyId: policy.id,
+      liveAvailable: true,
+      sourceStatus: evidence.state,
+      reason: unavailable ? "Centaur evidence is not currently available." : undefined,
+    }, { status, headers: { "cache-control": "no-store" } });
+  } catch (e) {
+    return Response.json({ error: e instanceof Error ? e.message : "Invalid request" }, { status: 400 });
+  }
 }
 
 export async function loader() {

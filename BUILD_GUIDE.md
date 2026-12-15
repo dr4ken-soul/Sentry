@@ -194,6 +194,10 @@ The application ships with every integration implemented. Each integration activ
 
 **Supabase connection summary.** `DATABASE_URL` = Transaction pooler, port `6543`, used at runtime. `DATABASE_URL_UNPOOLED` = Session pooler, port `5432`, used for migrations. The pool is capped at one connection, SSL is always enabled, and server-side prepared statements are disabled because the transaction pooler is PgBouncer in transaction mode.
 
+**Live evidence gate.** Live Centaur evidence is available only when every gate is satisfied: `CENTAUR_API_KEY`, `CENTAUR_LIVE_ENABLED=true`, `CENTAUR_ACCESS_TERMS_CONFIRMED=true`, `OPERATOR_LEGAL_NAME`, `PRIVACY_CONTACT_EMAIL` and `OPERATOR_LEGAL_ADDRESS`. The gate is shared by the landing page, `POST /api/checks/live` and the Sources evidence ledger (`app/lib/centaur-access.ts`), so those surfaces always agree. If a gate is missing, the app reports the truthful unavailable/fallback state and names the missing gates — it never substitutes sample evidence into a live path and never fabricates a live verdict.
+
+**Legal publication.** The privacy notice and terms are published only once the three operator legal values are present. Until then the routes are unregistered and the footer shows no legal links.
+
 **Google OAuth publishing.** The OAuth consent screen must be **External** and **published to "In production"** with the **Publish app** button. While it is in Testing, only accounts on the test-user allowlist can sign in and those authorisations expire after seven days. Once published, any Google account can sign up normally. Sentry requests only `openid`, `email` and `profile`, so no sensitive or restricted scope verification is required; publishing without brand verification is allowed, with the app name and logo omitted from the consent screen and an "unverified app" notice shown to users.
 
 ## 4. Verification matrix

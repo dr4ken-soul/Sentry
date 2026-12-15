@@ -1,13 +1,25 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
+import { GoogleSignIn } from "~/components/GoogleSignIn";
 
 type RuleId = "PAIR_ALLOWLIST" | "SIDE_ALLOWLIST" | "ORDER_TYPE_ALLOWLIST" | "MAX_BASE_QTY" | "MAX_LIMIT_NOTIONAL" | "CENTAUR_EVIDENCE_REQUIRED" | "CENTAUR_EVIDENCE_MAX_AGE";
-type Rules = Record<RuleId, { enabled: boolean; allowedPairs?: string[]; allowedSides?: string[]; allowedOrderTypes?: string[]; maxBaseQty?: string; maxLimitNotional?: string; maxAgeSeconds?: number }>;
+type Rule = { enabled: boolean; allowedPairs?: string[]; allowedSides?: string[]; allowedOrderTypes?: string[]; maxBaseQty?: string; maxLimitNotional?: string; maxAgeSeconds?: number };
+type Rules = Record<RuleId, Rule>;
 type StoredPolicy = { id: string; policy: { name: string; version: number; evidenceFallback: string; rules: Rules } };
 
 const RULE_IDS: RuleId[] = ["PAIR_ALLOWLIST", "SIDE_ALLOWLIST", "ORDER_TYPE_ALLOWLIST", "MAX_BASE_QTY", "MAX_LIMIT_NOTIONAL", "CENTAUR_EVIDENCE_REQUIRED", "CENTAUR_EVIDENCE_MAX_AGE"];
 
-function describeRule(id: RuleId, rule: Rules[RuleId]): string {
+const RULE_EXPLANATIONS: Record<RuleId, string> = {
+  PAIR_ALLOWLIST: "Only explicitly configured canonical BASE/QUOTE pairs may pass this check.",
+  SIDE_ALLOWLIST: "Only the configured buy or sell sides may pass this check.",
+  ORDER_TYPE_ALLOWLIST: "Only the configured market or limit order types may pass this check.",
+  MAX_BASE_QTY: "The proposed base quantity must not exceed the configured maximum.",
+  MAX_LIMIT_NOTIONAL: "A directly calculable limit order must not exceed the configured quote notional cap.",
+  CENTAUR_EVIDENCE_REQUIRED: "Require permitted Centaur evidence before the configured fallback can apply.",
+  CENTAUR_EVIDENCE_MAX_AGE: "Required evidence must be no older than the configured maximum age.",
+};
+
+function describeRule(id: RuleId, rule: Rule): string {
   if (!rule.enabled) return "disabled";
   switch (id) {
     case "PAIR_ALLOWLIST": return `pairs: ${(rule.allowedPairs ?? []).join(", ") || "—"}`;
@@ -34,13 +46,52 @@ export default function Policies() {
   const [error, setError] = useState("");
   const [editingId, setEditingId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [dirty, setDirty] = useState(false);
+  const [selectedRule, setSelectedRule] = useState<RuleId>("PAIR_ALLOWLIST");
+  const [pendingSave, setPendingSave] = useState(false);
+  const [authenticated, setAuthenticated] = useState(false);
 
   async function load() {
     const r = await fetch("/api/policies");
-    if (r.status === 401) { setError("Sign in with Google to save policies."); return; }
-    if (r.ok) { const d = await r.json(); setPolicies(d.policies); setError(""); }
+    if (r.status === 401) { setAuthenticated(false); setError("Sign in with Google to save policies."); return; }
+    if (r.ok) { const d = await r.json(); setPolicies(d.policies); setAuthenticated(true); setError(""); }
   }
   useEffect(() => { void load(); }, []);
+
+  useEffect(() => {
+    try {
+      const retained = sessionStorage.getItem("sentry:policy-intended-save");
+      if (!retained) return;
+      const draft = JSON.parse(retained) as { name: string; fallback: string; enabled: Partial<Record<RuleId, boolean>>; pairs: string; sides: string[]; orders: string[]; maxQty: string; maxNotional: string; maxAge: string; editingId: string | null };
+      setName(draft.name);
+      setFallback(draft.fallback);
+      setEnabled(draft.enabled);
+      setPairs(draft.pairs);
+      setSides(draft.sides);
+      setOrders(draft.orders);
+      setMaxQty(draft.maxQty);
+      setMaxNotional(draft.maxNotional);
+      setMaxAge(draft.maxAge);
+      setEditingId(draft.editingId);
+      setPendingSave(true);
+      setDirty(true);
+    } catch { /* an invalid retained draft is safely ignored */ }
+  }, []);
+
+  useEffect(() => {
+    if (!authenticated || !pendingSave) return;
+    const form = document.querySelector<HTMLFormElement>("form[data-policy-form]");
+    if (!form) return;
+    const request = new SubmitEvent("submit", { bubbles: true, cancelable: true });
+    form.dispatchEvent(request);
+  }, [authenticated, pendingSave]);
+
+  function retainIntendedSave() {
+    try {
+      sessionStorage.setItem("sentry:policy-intended-save", JSON.stringify({ name, fallback, enabled, pairs, sides, orders, maxQty, maxNotional, maxAge, editingId }));
+    } catch { /* storage is optional */ }
+    setPendingSave(true);
+  }
 
   function buildRules(): Rules {
     return {
@@ -65,7 +116,17 @@ export default function Policies() {
         ? await fetch(`/api/policies/${editingId}`, { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify(payload) })
         : await fetch("/api/policies", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(payload) });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { setError(d.error ?? "Could not save policy"); return; }
+      if (!r.ok) {
+        if (r.status === 401) {
+          retainIntendedSave();
+          setError("Sign in with Google to save this policy. Your draft is retained and the intended save will resume after sign-in.");
+        } else {
+          setError(d.error ?? "Could not save policy");
+        }
+        return;
+      }
+      try { sessionStorage.removeItem("sentry:policy-intended-save"); } catch { /* storage is optional */ }
+      setPendingSave(false);
       resetForm();
       await load();
     } catch {
@@ -88,9 +149,11 @@ export default function Policies() {
     setMaxQty("");
     setMaxNotional("");
     setMaxAge("");
+    setDirty(false);
+    setSelectedRule("PAIR_ALLOWLIST");
   }
 
-  function edit(policy: StoredPolicy) {
+  function restorePolicy(policy: StoredPolicy) {
     setEditingId(policy.id);
     setName(policy.policy.name);
     setFallback(policy.policy.evidenceFallback);
@@ -101,7 +164,14 @@ export default function Policies() {
     setMaxQty(policy.policy.rules.MAX_BASE_QTY?.maxBaseQty ?? "");
     setMaxNotional(policy.policy.rules.MAX_LIMIT_NOTIONAL?.maxLimitNotional ?? "");
     setMaxAge(policy.policy.rules.CENTAUR_EVIDENCE_MAX_AGE?.maxAgeSeconds ? String(policy.policy.rules.CENTAUR_EVIDENCE_MAX_AGE.maxAgeSeconds) : "");
+    setDirty(false);
     setError("");
+  }
+
+  function edit(policy: StoredPolicy) {
+    restorePolicy(policy);
+    const firstEnabled = RULE_IDS.find(id => policy.policy.rules[id]?.enabled);
+    setSelectedRule(firstEnabled ?? "PAIR_ALLOWLIST");
   }
 
   async function del(id: string) {
@@ -113,45 +183,105 @@ export default function Policies() {
     await load();
   }
 
-  const toggle = (id: RuleId) => setEnabled(p => ({ ...p, [id]: !p[id] }));
+  function markDirty() { setDirty(true); }
+  function toggle(id: RuleId) {
+    setEnabled(previous => ({ ...previous, [id]: !previous[id] }));
+    markDirty();
+  }
+
+  const currentRules = buildRules();
+  const selectedEnabled = !!enabled[selectedRule];
+  const selectedConfigured = describeRule(selectedRule, currentRules[selectedRule]);
 
   return <div className="container">
-    <div className="page-head"><span className="tag">GUIDED CREATION</span><h1>Policies</h1><p>Configure only the rules you want. No numeric threshold or rule is silently pre-enabled; new policies use HOLD for unresolved evidence.</p></div>
+    <div className="page-head">
+      <span className="tag">GUIDED CREATION</span>
+      <h1>Policies</h1>
+      <p>Configure only the rules you want. No numeric threshold or rule is silently pre-enabled; new policies use HOLD for unresolved evidence.</p>
+    </div>
     <div className="workbench">
       <section className="panel">
-        <h2>{editingId ? `Edit policy · v${editingPolicy?.policy.version ?? 1}` : "Create policy"}</h2>
+        <h2>{editingId ? `Edit policy · v${editingPolicy?.policy.version ?? 1}` : "Guided builder · Step 1 of 3"}</h2>
+        {!editingId && <div className="notice" role="status">Choose one rule, configure its value, then repeat for each additional rule. No rule starts enabled.</div>}
         {editingId && <div className="notice" role="status">Editing an existing policy. Saving creates a new version.</div>}
-        <form onSubmit={save}>
-          <div className="field"><label htmlFor="policy-name">Policy name</label><input id="policy-name" required value={name} onChange={e => setName(e.target.value)} /></div>
-          <div className="field"><label htmlFor="fallback">Missing or stale evidence</label><select id="fallback" value={fallback} onChange={e => setFallback(e.target.value)}><option>HOLD</option><option>ALLOW</option><option>BLOCK</option></select></div>
-          <div className="rule-list">
-            <label className="row-item"><span className="mono">PAIR_ALLOWLIST</span><input type="checkbox" checked={!!enabled.PAIR_ALLOWLIST} onChange={() => toggle("PAIR_ALLOWLIST")} /></label>
-            {enabled.PAIR_ALLOWLIST && <div className="field"><label htmlFor="pairs">Allowed pairs</label><input id="pairs" required placeholder="BTC/USD, ETH/USD" value={pairs} onChange={e => setPairs(e.target.value)} /></div>}
-
-            <label className="row-item"><span className="mono">SIDE_ALLOWLIST</span><input type="checkbox" checked={!!enabled.SIDE_ALLOWLIST} onChange={() => toggle("SIDE_ALLOWLIST")} /></label>
-            {enabled.SIDE_ALLOWLIST && <fieldset><legend>Allowed sides</legend><label><input type="checkbox" checked={sides.includes("1")} onChange={e => setSides(v => e.target.checked ? [...v, "1"] : v.filter(x => x !== "1"))} /> Buy</label><label><input type="checkbox" checked={sides.includes("2")} onChange={e => setSides(v => e.target.checked ? [...v, "2"] : v.filter(x => x !== "2"))} /> Sell</label></fieldset>}
-
-            <label className="row-item"><span className="mono">ORDER_TYPE_ALLOWLIST</span><input type="checkbox" checked={!!enabled.ORDER_TYPE_ALLOWLIST} onChange={() => toggle("ORDER_TYPE_ALLOWLIST")} /></label>
-            {enabled.ORDER_TYPE_ALLOWLIST && <fieldset><legend>Allowed order types</legend><label><input type="checkbox" checked={orders.includes("1")} onChange={e => setOrders(v => e.target.checked ? [...v, "1"] : v.filter(x => x !== "1"))} /> Market</label><label><input type="checkbox" checked={orders.includes("2")} onChange={e => setOrders(v => e.target.checked ? [...v, "2"] : v.filter(x => x !== "2"))} /> Limit</label></fieldset>}
-
-            <label className="row-item"><span className="mono">MAX_BASE_QTY</span><input type="checkbox" checked={!!enabled.MAX_BASE_QTY} onChange={() => toggle("MAX_BASE_QTY")} /></label>
-            {enabled.MAX_BASE_QTY && <div className="field"><label htmlFor="max-qty">Maximum base quantity</label><input id="max-qty" required inputMode="decimal" value={maxQty} onChange={e => setMaxQty(e.target.value)} /></div>}
-
-            <label className="row-item"><span className="mono">MAX_LIMIT_NOTIONAL</span><input type="checkbox" checked={!!enabled.MAX_LIMIT_NOTIONAL} onChange={() => toggle("MAX_LIMIT_NOTIONAL")} /></label>
-            {enabled.MAX_LIMIT_NOTIONAL && <div className="field"><label htmlFor="max-notional">Maximum limit notional</label><input id="max-notional" required inputMode="decimal" value={maxNotional} onChange={e => setMaxNotional(e.target.value)} /></div>}
-
-            <label className="row-item"><span className="mono">CENTAUR_EVIDENCE_REQUIRED</span><input type="checkbox" checked={!!enabled.CENTAUR_EVIDENCE_REQUIRED} onChange={() => toggle("CENTAUR_EVIDENCE_REQUIRED")} /></label>
-
-            <label className="row-item"><span className="mono">CENTAUR_EVIDENCE_MAX_AGE</span><input type="checkbox" checked={!!enabled.CENTAUR_EVIDENCE_MAX_AGE} onChange={() => toggle("CENTAUR_EVIDENCE_MAX_AGE")} /></label>
-            {enabled.CENTAUR_EVIDENCE_MAX_AGE && <div className="field"><label htmlFor="max-age">Maximum evidence age (seconds)</label><input id="max-age" required type="number" min="1" max="31536000" value={maxAge} onChange={e => setMaxAge(e.target.value)} /></div>}
+        {pendingSave && <div className="notice" role="status">
+          Sign in with Google to save this policy. Your draft is retained and the intended save will resume after sign-in.{" "}
+          <GoogleSignIn callbackPath="/policies" label="Sign in and resume save" />
+        </div>}
+        {dirty && <div className="notice" role="status">Unsaved changes</div>}
+        <form data-policy-form onSubmit={save}>
+          <div className="field">
+            <label htmlFor="policy-name">Policy name</label>
+            <input id="policy-name" required value={name} onChange={e => { setName(e.target.value); markDirty(); }} />
           </div>
+          <div className="field">
+            <label htmlFor="fallback">Missing or stale evidence</label>
+            <select id="fallback" value={fallback} onChange={e => { setFallback(e.target.value); markDirty(); }}>
+              <option>HOLD</option><option>ALLOW</option><option>BLOCK</option>
+            </select>
+          </div>
+
+          <fieldset>
+            <legend>Rule Sheet</legend>
+            <p>Select a rule to see its explanation and edit its configured value in context.</p>
+            <div className="row-list">
+            {RULE_IDS.map(id => {
+              const rule = { id };
+              return <div className="row-item" key={rule.id}>
+                <button type="button" className="btn secondary" aria-current={selectedRule === rule.id ? "true" : undefined} onClick={() => setSelectedRule(rule.id)}>
+                  <span className="mono">{rule.id}</span> — {describeRule(rule.id, currentRules[rule.id])}
+                </button>
+              </div>;
+            })}
+            </div>
+          </fieldset>
+
+          <fieldset>
+            <legend>Selected rule</legend>
+            <h3 className="mono">{selectedRule}</h3>
+            <p>{RULE_EXPLANATIONS[selectedRule]}</p>
+            <label className="row-item">
+              <span>Enable {selectedRule}</span>
+              <input type="checkbox" checked={selectedEnabled} onChange={() => toggle(selectedRule)} />
+            </label>
+            <p>Configured value: <span className="mono">{selectedConfigured}</span></p>
+
+            {selectedRule === "PAIR_ALLOWLIST" && <div className="field">
+              <label htmlFor="pairs">Allowed pairs</label>
+              <input id="pairs" required placeholder="BTC/USD, ETH/USD" value={pairs} onChange={e => { setPairs(e.target.value); markDirty(); }} />
+            </div>}
+            {selectedRule === "SIDE_ALLOWLIST" && <fieldset>
+              <legend>Allowed sides</legend>
+              <label><input type="checkbox" checked={sides.includes("1")} onChange={e => { setSides(v => e.target.checked ? [...v, "1"] : v.filter(x => x !== "1")); markDirty(); }} /> Buy</label>
+              <label><input type="checkbox" checked={sides.includes("2")} onChange={e => { setSides(v => e.target.checked ? [...v, "2"] : v.filter(x => x !== "2")); markDirty(); }} /> Sell</label>
+            </fieldset>}
+            {selectedRule === "ORDER_TYPE_ALLOWLIST" && <fieldset>
+              <legend>Allowed order types</legend>
+              <label><input type="checkbox" checked={orders.includes("1")} onChange={e => { setOrders(v => e.target.checked ? [...v, "1"] : v.filter(x => x !== "1")); markDirty(); }} /> Market</label>
+              <label><input type="checkbox" checked={orders.includes("2")} onChange={e => { setOrders(v => e.target.checked ? [...v, "2"] : v.filter(x => x !== "2")); markDirty(); }} /> Limit</label>
+            </fieldset>}
+            {selectedRule === "MAX_BASE_QTY" && <div className="field">
+              <label htmlFor="max-qty">Maximum base quantity</label>
+              <input id="max-qty" required inputMode="decimal" value={maxQty} onChange={e => { setMaxQty(e.target.value); markDirty(); }} />
+            </div>}
+            {selectedRule === "MAX_LIMIT_NOTIONAL" && <div className="field">
+              <label htmlFor="max-notional">Maximum limit notional</label>
+              <input id="max-notional" required inputMode="decimal" value={maxNotional} onChange={e => { setMaxNotional(e.target.value); markDirty(); }} />
+            </div>}
+            {selectedRule === "CENTAUR_EVIDENCE_REQUIRED" && <p>Configured value: required when enabled.</p>}
+            {selectedRule === "CENTAUR_EVIDENCE_MAX_AGE" && <div className="field">
+              <label htmlFor="max-age">Maximum evidence age (seconds)</label>
+              <input id="max-age" required type="number" min="1" max="31536000" value={maxAge} onChange={e => { setMaxAge(e.target.value); markDirty(); }} />
+            </div>}
+          </fieldset>
+
           <button className="btn" disabled={saving}>{saving ? "Saving…" : editingId ? "Save new version" : "Create policy"}</button>
-          {editingId && <button type="button" className="btn secondary" onClick={resetForm}>Cancel edit</button>}
+          {editingId && <button type="button" className="btn secondary" onClick={() => editingPolicy && restorePolicy(editingPolicy)}>Cancel edit</button>}
         </form>
       </section>
 
       <section className="panel">
-        <h2>Rule Sheet</h2>
+        <h2>Saved policy Rule Sheets</h2>
         {error && <div className="notice error" role="alert">{error}</div>}
         <div className="row-list">
           {policies.map(p => <div className="row-item" key={p.id}>

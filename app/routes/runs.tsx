@@ -1,23 +1,72 @@
+import { RunEvidence } from "~/components/RunEvidence";
 import { useEffect, useState } from "react";
+import { useSearchParams } from "react-router";
 import { readSessionRuns, removeSessionRun, type SessionRun } from "~/lib/session-runs";
 import { GoogleSignIn } from "~/components/GoogleSignIn";
 
-type Run = { id: string; createdAt: string; result: { verdict: string; checks?: Array<{ checkId: string; outcome: string; reason: string }> }; intent?: { Symbol?: string }; policyVersion?: number; fallbackApplied?: string };
+type Run = {
+  id: string;
+  createdAt: string;
+  result: {
+    verdict: string;
+    checks?: Array<{ checkId: string; outcome: string; reason: string }>;
+    evidence?: Array<{ sourceType: string; sourceId?: string; url?: string; attribution?: string; sourceAt?: string }>;
+    explanation?: { status: "not_requested" | "available" | "unavailable"; text?: string };
+    pairRegistry?: { version: string; source: "sample fixture" | "Sentry approved registry"; reviewedAt: string };
+    freshness?: { state?: string; ageSeconds?: number; fallbackApplied?: string };
+  };
+  intent?: { Symbol?: string };
+  policyVersion?: number;
+  fallbackApplied?: string;
+};
+
+const SCROLL_KEY = "sentry:runs:list-scroll";
 
 const toRun = (sessionRun: SessionRun): Run => ({
   id: sessionRun.id,
   createdAt: sessionRun.createdAt,
-  result: { verdict: sessionRun.verdict, checks: sessionRun.checks },
+  result: {
+    verdict: sessionRun.verdict,
+    checks: sessionRun.checks,
+    evidence: sessionRun.evidence,
+    explanation: sessionRun.explanation,
+    pairRegistry: sessionRun.pairRegistry,
+    freshness: sessionRun.freshness,
+  },
   intent: sessionRun.symbol ? { Symbol: sessionRun.symbol } : undefined,
 });
+
+function useMobile(): boolean {
+  const [mobile, setMobile] = useState(false);
+  useEffect(() => {
+    const media = window.matchMedia("(max-width: 767px)");
+    const update = () => setMobile(media.matches);
+    update();
+    media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
+  }, []);
+  return mobile;
+}
+
+function savedScroll(): number {
+  try {
+    const value = Number(sessionStorage.getItem(SCROLL_KEY));
+    return Number.isFinite(value) ? value : 0;
+  } catch {
+    return 0;
+  }
+}
 
 export default function Runs() {
   const [runs, setRuns] = useState<Run[]>([]);
   const [sessionRuns, setSessionRuns] = useState<Run[]>([]);
   const [error, setError] = useState("");
-  const [query, setQuery] = useState("");
-  const [filter, setFilter] = useState("ALL");
-  const [selected, setSelected] = useState<Run | null>(null);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const mobile = useMobile();
+
+  const query = searchParams.get("q") ?? "";
+  const filter = searchParams.get("verdict") ?? "ALL";
+  const selectedId = searchParams.get("run");
 
   function loadSession() {
     setSessionRuns(readSessionRuns().map(toRun));
@@ -42,12 +91,36 @@ export default function Runs() {
 
   useEffect(() => { void load(); }, []);
 
+  useEffect(() => {
+    if (!mobile || selectedId) return;
+    const position = savedScroll();
+    requestAnimationFrame(() => window.scrollTo({ top: position, behavior: "auto" }));
+  }, [mobile, selectedId, runs.length, sessionRuns.length]);
+
+  function updateParams(changes: Record<string, string | null>) {
+    const next = new URLSearchParams(searchParams);
+    for (const [key, value] of Object.entries(changes)) {
+      if (value) next.set(key, value);
+      else next.delete(key);
+    }
+    setSearchParams(next);
+  }
+
+  function openRun(id: string) {
+    try { sessionStorage.setItem(SCROLL_KEY, String(window.scrollY)); } catch { /* storage is optional */ }
+    updateParams({ run: id });
+  }
+
+  function backToList() {
+    updateParams({ run: null });
+  }
+
   async function del(id: string) {
     if (!confirm("Delete this run?")) return;
     const sessionOnly = sessionRuns.some(run => run.id === id);
     if (sessionOnly) {
       removeSessionRun(id);
-      if (selected?.id === id) setSelected(null);
+      if (selectedId === id) backToList();
       setError("");
       loadSession();
       return;
@@ -58,39 +131,74 @@ export default function Runs() {
       setError(d.error ?? "Could not delete run");
       return;
     }
-    if (selected?.id === id) setSelected(null);
+    if (selectedId === id) backToList();
     setError("");
     await load();
   }
 
   const all = [...sessionRuns, ...runs];
-  const visible = all.filter(r => (filter === "ALL" || r.result.verdict === filter) && (!query || `${r.id} ${r.intent?.Symbol ?? ""} ${r.result.verdict}`.toLowerCase().includes(query.toLowerCase())));
+  const visible = all.filter(r =>
+    (filter === "ALL" || r.result.verdict === filter) &&
+    (!query || `${r.id} ${r.intent?.Symbol ?? ""} ${r.result.verdict}`.toLowerCase().includes(query.toLowerCase()))
+  );
+  const selected = selectedId ? all.find(run => run.id === selectedId) ?? null : null;
+  const showList = !mobile || !selectedId;
+  const showDetail = !mobile || Boolean(selectedId);
+
+  const list = <section className="panel" aria-label="Run list">
+    <h2>Saved runs</h2>
+    <div className="form-grid">
+      <div className="field">
+        <label htmlFor="run-search">Search</label>
+        <input
+          id="run-search"
+          value={query}
+          onChange={e => updateParams({ q: e.target.value || null })}
+        />
+      </div>
+      <div className="field">
+        <label htmlFor="run-filter">Verdict</label>
+        <select id="run-filter" value={filter} onChange={e => updateParams({ verdict: e.target.value === "ALL" ? null : e.target.value })}>
+          <option>ALL</option><option>ALLOW</option><option>HOLD</option><option>BLOCK</option>
+        </select>
+      </div>
+    </div>
+    <button className="btn secondary" onClick={load}>Refresh</button>
+    <div className="row-list">
+      {visible.map(r => <div className="row-item" key={r.id}>
+        <button className="btn secondary" onClick={() => openRun(r.id)}>
+          <span className="mono">{r.createdAt} · {r.result.verdict} · {r.intent?.Symbol ?? "—"}</span>
+        </button>
+        <button className="btn secondary" onClick={() => del(r.id)}>Delete</button>
+      </div>)}
+    </div>
+    {!visible.length && !error && <p>No matching runs.</p>}
+    {sessionRuns.length > 0 && <p className="notice">Anonymous assessments in this browser session: {sessionRuns.length}. They are never sent to the server and disappear when the session ends.</p>}
+  </section>;
+
+  const detail = <section className="panel" aria-label="Run detail">
+    {mobile && selectedId && <button className="btn secondary" onClick={backToList}>Back to list</button>}
+    <h2>Run detail</h2>
+    {selected ? <>
+      <p className="mono">{selected.id}</p>
+      <p>Policy version: {selected.policyVersion ?? "—"} · fallback: {selected.fallbackApplied ?? selected.result.freshness?.fallbackApplied ?? "none"}</p>
+      <div className="row-list">{selected.result.checks?.map(c => <div className="row-item" key={c.checkId}><span>{c.checkId}</span><strong>{c.outcome}</strong></div>)}</div>
+      {selected.result.evidence || selected.result.pairRegistry || selected.result.explanation || selected.result.freshness
+        ? <RunEvidence result={selected.result} />
+        : <p>No evidence references were retained with this run.</p>}
+    </> : selectedId ? <p role="alert">That run is not available in this session.</p> : <p>Select a run to inspect its checks and provenance.</p>}
+  </section>;
 
   return <div className="container">
-    <div className="page-head"><span className="tag">SESSION ONLY</span><h1>Run Ledger</h1><p>Anonymous assessments remain visible for the current browser session only. Account history is owner-scoped and persists until deletion.</p></div>
+    <div className="page-head">
+      <span className="tag">SESSION ONLY</span>
+      <h1>Run Ledger</h1>
+      <p>Anonymous assessments remain visible for the current browser session only. Account history is owner-scoped and persists until deletion.</p>
+    </div>
     {error && <div className="notice" role="status">{error} <GoogleSignIn callbackPath="/runs" /></div>}
     <div className="workbench">
-      <section className="panel">
-        <h2>Saved runs</h2>
-        <div className="form-grid">
-          <div className="field"><label htmlFor="run-search">Search</label><input id="run-search" value={query} onChange={e => setQuery(e.target.value)} /></div>
-          <div className="field"><label htmlFor="run-filter">Verdict</label><select id="run-filter" value={filter} onChange={e => setFilter(e.target.value)}><option>ALL</option><option>ALLOW</option><option>HOLD</option><option>BLOCK</option></select></div>
-        </div>
-        <button className="btn secondary" onClick={load}>Refresh</button>
-        <div className="row-list">
-          {visible.map(r => <div className="row-item" key={r.id}>
-            <button className="btn secondary" onClick={() => setSelected(r)}><span className="mono">{r.createdAt} · {r.result.verdict} · {r.intent?.Symbol ?? "—"}</span></button>
-            <button className="btn secondary" onClick={() => del(r.id)}>Delete</button>
-          </div>)}
-        </div>
-        {!visible.length && !error && <p>No matching runs.</p>}
-        {sessionRuns.length > 0 && <p className="notice">Anonymous assessments in this browser session: {sessionRuns.length}. They are never sent to the server and disappear when the session ends.</p>}
-      </section>
-      <section className="panel"><h2>Run detail</h2>{selected ? <>
-        <p className="mono">{selected.id}</p>
-        <p>Policy version: {selected.policyVersion ?? "—"} · fallback: {selected.fallbackApplied ?? "none"}</p>
-        <div className="row-list">{selected.result.checks?.map(c => <div className="row-item" key={c.checkId}><span>{c.checkId}</span><strong>{c.outcome}</strong></div>)}</div>
-      </> : <p>Select a run to inspect its checks and provenance.</p>}</section>
+      {showList && list}
+      {showDetail && detail}
     </div>
   </div>;
 }
