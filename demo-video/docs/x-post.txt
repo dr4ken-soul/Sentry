@@ -1,0 +1,10 @@
+We built Sentry: a source-backed advisory review gate for AI trading agents.
+
+An advisory is not authorisation. Sentry exposes the evidence and policy state, then returns a deterministic ALLOW / HOLD / BLOCK verdict — before anything proceeds.
+
+▶ Watch the 90-second demo:
+https://raw.githubusercontent.com/dr4ken-soul/Sentry/demo-video/demo-video/out/sentry-demo.mp4
+
+Live product: https://sentry-ten-gold.vercel.app
+
+#BuildInPublic #AI #FinTech
