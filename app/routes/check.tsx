@@ -10,7 +10,7 @@ import { repository } from "~/lib/persistence";
 import { ownerIdFromSession } from "~/lib/session.server";
 
 const initial: TradeIntent = {
-  schema: "FIX.4.4:NewOrderSingle@JSONv1",
+  schema: "FIX.Latest:NewOrderSingle@JSONv1",
   header: { MsgType: "D" },
   ClOrdID: "demo-1",
   Symbol: "BTC/USD",

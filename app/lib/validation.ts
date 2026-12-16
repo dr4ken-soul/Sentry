@@ -1,7 +1,8 @@
 import { z } from "zod";
+import { APPROVED_FIX_SCHEMA_ID } from "./schema-identifier";
 const positiveDecimal = z.string().regex(/^(?:0|[1-9]\d*)(?:\.\d+)?$/, "positive exact decimal").refine(v => !/^0(?:\.0*)?$/.test(v), "must be greater than zero").refine(v => v.length <= 64, "decimal is too long").refine(v => (v.split(".")[1]?.length ?? 0) <= 24, "decimal precision is too high").refine(v => BigInt(v.split(".")[0]) <= 10n ** 30n, "decimal magnitude is too large");
 export const intentSchema = z.object({
-  schema: z.literal("FIX.4.4:NewOrderSingle@JSONv1"),
+  schema: z.literal(APPROVED_FIX_SCHEMA_ID),
   header: z.object({ MsgType: z.literal("D") }).strict(),
   ClOrdID: z.string().min(1).max(64),
   Symbol: z.string().regex(/^\s*[A-Za-z0-9]{1,32}\/[A-Za-z0-9]{1,32}\s*$/),

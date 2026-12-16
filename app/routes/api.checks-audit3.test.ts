@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { readFile } from "node:fs/promises";
 
 const intent = {
-  schema: "FIX.4.4:NewOrderSingle@JSONv1",
+  schema: "FIX.Latest:NewOrderSingle@JSONv1",
   header: { MsgType: "D" as const },
   ClOrdID: "audit-1",
   Symbol: "BTC/USD",

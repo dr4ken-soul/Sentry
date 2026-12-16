@@ -1,0 +1,2 @@
+import { describe,expect,it } from "vitest"; import { hashCredential, verifyCredential } from "./credentials";
+describe("agent credentials",()=>{it("verifies a generated credential but not another one",async()=>{const raw="sentry_test_secret";const hash=await hashCredential(raw,"pepper");expect(await verifyCredential(raw,"pepper",hash)).toBe(true);expect(await verifyCredential("wrong","pepper",hash)).toBe(false);});});

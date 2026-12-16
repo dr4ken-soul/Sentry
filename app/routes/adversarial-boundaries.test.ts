@@ -19,7 +19,7 @@ vi.mock("~/lib/session.server", () => ({
 }));
 
 const intent = {
-  schema: "FIX.4.4:NewOrderSingle@JSONv1",
+  schema: "FIX.Latest:NewOrderSingle@JSONv1",
   header: { MsgType: "D" as const },
   ClOrdID: "attack-run-1",
   Symbol: "BTC/USD",

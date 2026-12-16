@@ -14,13 +14,6 @@ const read = (name: string) => readFile(new URL("../../" + name, import.meta.url
  * the one-pass illumination for the new completed check.
  */
 
-const loaderData = {
-  authenticated: false,
-  policies: [],
-  liveAvailable: false,
-  accessReason: "Live mode is off.",
-};
-
 describe("the originating run link", () => {
   it("carries the session run id, not the pending run id, into the Sources link", async () => {
     const source = await read("app/routes/check.tsx");

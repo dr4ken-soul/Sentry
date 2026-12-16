@@ -26,16 +26,16 @@ CREATE TABLE IF NOT EXISTS pair_candidate_imports (symbol TEXT NOT NULL, exchang
 CREATE INDEX IF NOT EXISTS idx_pair_candidate_imports_status ON pair_candidate_imports(status);
 CREATE INDEX IF NOT EXISTS idx_pair_candidate_imports_owner ON pair_candidate_imports(owner_id);`,
   },
+  {
+    id: "0004_pending_runs",
+    file: "0004_pending_runs.sql",
+    sql: `CREATE TABLE IF NOT EXISTS pending_runs (id TEXT PRIMARY KEY, owner_id TEXT, session_token_hash TEXT, result JSONB NOT NULL, intent JSONB, policy_version INTEGER, fallback_applied TEXT, status TEXT NOT NULL DEFAULT 'pending', created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), expires_at TIMESTAMPTZ NOT NULL);
+CREATE INDEX IF NOT EXISTS idx_pending_runs_owner ON pending_runs(owner_id);
+CREATE INDEX IF NOT EXISTS idx_pending_runs_session ON pending_runs(session_token_hash);
+CREATE INDEX IF NOT EXISTS idx_pending_runs_expiry ON pending_runs(expires_at);`,
+  },
 ];
 
-/**
- * Applies migrations without an explicit transaction.
- *
- * Supabase's transaction pooler (port 6543) is PgBouncer in transaction mode,
- * which rejects a multi-statement transaction. Each migration is a single
- * simple query and every statement is `IF NOT EXISTS`, so applying it in
- * autocommit is safe and re-running it is harmless.
- */
 export async function runMigrationsInAutocommit(pool: MigrationPool, migrations: Migration[] = postgresMigrations): Promise<void> {
   await pool.query("CREATE TABLE IF NOT EXISTS schema_migrations (id TEXT PRIMARY KEY, applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW())");
   const result = await pool.query("SELECT id FROM schema_migrations");

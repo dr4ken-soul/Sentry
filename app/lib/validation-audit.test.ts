@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { parseIntent } from "./validation";
 
 const valid = {
-  schema: "FIX.4.4:NewOrderSingle@JSONv1", header: { MsgType: "D" }, ClOrdID: "x",
+  schema: "FIX.Latest:NewOrderSingle@JSONv1", header: { MsgType: "D" }, ClOrdID: "x",
   Symbol: "BTC/USD", Side: "1", TransactTime: "2026-12-13T12:00:00.000Z",
   OrderQty: "1", OrdType: "2", Price: "100", TimeInForce: "0",
 };

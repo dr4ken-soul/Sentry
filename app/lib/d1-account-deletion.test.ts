@@ -31,6 +31,13 @@ describe("D1 account deletion", () => {
     const candidateDelete = statements.find(statement => statement.query.includes("pair_candidate_imports"));
     expect(candidateDelete).toBeDefined();
     expect(candidateDelete?.values).toEqual(["owner-a"]);
-    expect(statements.every(statement => statement.query.includes("owner_id=?"))).toBe(true);
+    const pendingDelete = statements.find(statement => statement.query.includes("pending_runs"));
+    expect(pendingDelete).toBeDefined();
+    expect(pendingDelete?.values).toEqual(["owner-a"]);
+    // Every Sentry-owned table is scoped by owner_id; the Better Auth rows are
+    // deleted by their own keys in the same batch.
+    const ownedDeletes = statements.filter(statement => !/FROM (session|account|verification|"user")/.test(statement.query));
+    expect(ownedDeletes.length).toBeGreaterThanOrEqual(5);
+    expect(ownedDeletes.every(statement => statement.query.includes("owner_id=?"))).toBe(true);
   });
 });

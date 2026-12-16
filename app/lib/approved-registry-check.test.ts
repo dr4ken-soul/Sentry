@@ -12,7 +12,7 @@ import { resolveApprovedPairRegistry } from "./approved-pair-registry";
  */
 
 const intent = {
-  schema: "FIX.4.4:NewOrderSingle@JSONv1",
+  schema: "FIX.Latest:NewOrderSingle@JSONv1",
   header: { MsgType: "D" as const },
   ClOrdID: "registry-1",
   Symbol: "SOL/USD",

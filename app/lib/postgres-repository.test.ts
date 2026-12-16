@@ -37,7 +37,16 @@ describe("PostgresRepository", () => {
     await repo.deleteAccount("owner-a");
     expect(queries.some((q) => q.text === "BEGIN")).toBe(true);
     expect(queries.some((q) => q.text === "COMMIT")).toBe(true);
-    expect(queries.filter((q) => q.text.includes("DELETE FROM"))).toHaveLength(4);
+    expect(queries.filter((q) => q.text.includes("DELETE FROM")).map((q) => q.text)).toEqual([
+      "DELETE FROM runs WHERE owner_id = $1",
+      "DELETE FROM policies WHERE owner_id = $1",
+      "DELETE FROM agents WHERE owner_id = $1",
+      "DELETE FROM pair_candidate_imports WHERE owner_id = $1",
+      "DELETE FROM pending_runs WHERE owner_id = $1",
+      "DELETE FROM session WHERE \"userId\" = $1",
+      "DELETE FROM account WHERE \"userId\" = $1",
+      "DELETE FROM \"user\" WHERE id = $1",
+    ]);
     expect(queries.every((q) => !q.text.includes("owner-a"))).toBe(true);
     expect(queries.filter((q) => q.text.includes("DELETE FROM")).every((q) => q.values?.[0] === "owner-a")).toBe(true);
   });

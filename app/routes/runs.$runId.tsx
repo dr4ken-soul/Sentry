@@ -2,6 +2,8 @@ import type { Route } from "./+types/runs.$runId";
 import { Link, useLoaderData } from "react-router";
 import { readSessionRuns, type SessionRun } from "~/lib/session-runs";
 import { RunEvidence } from "~/components/RunEvidence";
+import { repository } from "~/lib/persistence";
+import { ownerIdFromSession } from "~/lib/session.server";
 
 export type RunDetailModel = {
   id: string;
@@ -32,6 +34,25 @@ export function toDetailModel(sessionRun: SessionRun): RunDetailModel {
       freshness: sessionRun.freshness,
     },
     intent: sessionRun.symbol ? { Symbol: sessionRun.symbol } : undefined,
+  };
+}
+
+export function toStoredDetailModel(run: Awaited<ReturnType<typeof repository.getRun>>): RunDetailModel {
+  if (!run) throw new Error("Stored run not found");
+  return {
+    id: run.id,
+    createdAt: run.createdAt,
+    result: {
+      verdict: run.result.verdict,
+      checks: run.result.checks,
+      evidence: run.result.evidence,
+      explanation: run.result.explanation,
+      pairRegistry: run.result.pairRegistry,
+      freshness: run.result.freshness,
+    },
+    intent: run.intent ? { Symbol: run.intent.Symbol } : undefined,
+    policyVersion: run.policyVersion,
+    fallbackApplied: run.fallbackApplied,
   };
 }
 
@@ -79,11 +100,15 @@ export function RunDetailView({ run, listSearch }: { run: RunDetailModel; listSe
 export async function loader({ params, request }: Route.LoaderArgs) {
   const id = params.runId;
   if (!id) throw new Response("Run not found", { status: 404 });
-  const run = readSessionRuns().find(entry => entry.id === id);
-  if (!run) throw new Response("Run not found", { status: 404 });
+  const sessionRun = readSessionRuns().find(entry => entry.id === id);
   const url = new URL(request.url);
   const listSearch = url.searchParams.get("list") ?? "";
-  return { run: toDetailModel(run), listSearch };
+  if (sessionRun) return { run: toDetailModel(sessionRun), listSearch };
+  const owner = await ownerIdFromSession(request);
+  if (!owner) throw new Response("Run not found", { status: 404 });
+  const stored = await repository.getRun(owner, id);
+  if (!stored) throw new Response("Run not found", { status: 404 });
+  return { run: toStoredDetailModel(stored), listSearch };
 }
 
 export default function RunDetail() {

@@ -1,20 +1,15 @@
-
-export {
-  agentRequestSchema,
-  agentResponseSchema,
-} from "../../lib/agent-contract";
+export { agentRequestSchema, agentResponseSchema } from "../../lib/agent-contract";
 export type { AgentRequestBody, AgentResponseBody } from "../../lib/agent-contract";
-
 import { agentRequestSchema, agentResponseSchema } from "../../lib/agent-contract";
 import type { AgentRequestBody } from "../../lib/agent-contract";
-
+import { APPROVED_FIX_SCHEMA_ID } from "../../lib/schema-identifier";
 
 export function buildAgentRequestBody(policyId: string): AgentRequestBody {
   return agentRequestSchema.parse({
     mode: "agent",
     policyId,
     intent: {
-      schema: "FIX.4.4:NewOrderSingle@JSONv1",
+      schema: APPROVED_FIX_SCHEMA_ID,
       header: { MsgType: "D" },
       ClOrdID: "protocol-example-only",
       Symbol: "BTC/USD",
@@ -32,7 +27,7 @@ export function buildIntegrationExample(policyId = "<YOUR_POLICY_ID>"): string {
   const body = buildAgentRequestBody(policyId);
   return [
     `curl <SENTRY_DEPLOYMENT_ORIGIN>/api/v1/evaluate \\`,
-    `  -H "Authorization: Bearer <AGENT_CREDENTIAL>" \\`,
+    `  -H "Authorization: Bearer <AGENT...IAL>" \\`,
     `  -H "Content-Type: application/json" \\`,
     `  --data '${JSON.stringify(body)}'`,
   ].join("\n");

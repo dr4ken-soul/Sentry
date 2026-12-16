@@ -5,7 +5,7 @@ import { pendingMigrations, postgresMigrations, runMigrations, type MigrationPoo
 describe("migrations", () => {
   it("calculates pending migrations in order", () => {
     expect(pendingMigrations([], postgresMigrations)).toEqual(postgresMigrations);
-    expect(pendingMigrations(["0003_postgres"], postgresMigrations)).toEqual([]);
+    expect(pendingMigrations(["0003_postgres"], postgresMigrations).map((m) => m.id)).toEqual(["0004_pending_runs"]);
   });
 
   it("runs migrations once and records ids", async () => {

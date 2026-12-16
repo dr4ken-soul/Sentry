@@ -9,7 +9,7 @@ vi.mock("~/lib/session.server", () => ({
 }));
 
 const intent = {
-  schema: "FIX.4.4:NewOrderSingle@JSONv1",
+  schema: "FIX.Latest:NewOrderSingle@JSONv1",
   header: { MsgType: "D" as const },
   ClOrdID: "audit-run-1",
   Symbol: "BTC/USD",
@@ -64,13 +64,13 @@ describe("server audit gaps: live access gate", () => {
   });
 
   it("does not call Centaur from the agent assessment when terms and legal facts are missing", async () => {
-    const rawCredential = "agent-test-credential";
+    const rawCredential = "agent-test-credential~owned-policies";
     const agent = await repository.createAgent("owner-a", "Test agent");
     await repository.issueCredential("owner-a", agent.id, await hashCredential(rawCredential, "test-pepper"));
     process.env.AGENT_CREDENTIAL_PEPPER = "test-pepper";
 
     const { action } = await import("./api.v1.evaluate");
-    const response = await action({ request: jsonRequest("/api/v1/evaluate", { intent, policyId: samplePolicy.id, mode: "agent" }, { authorization: `Bearer ${rawCredential}` }), params: {}, context: {} } as never);
+    const response = await action({ request: jsonRequest("/api/v1/evaluate", { intent, policyId: samplePolicy.id, mode: "agent", requestId: "req-audit-gaps" }, { authorization: `Bearer ${rawCredential}` }), params: {}, context: {} } as never);
 
     expect(response.status).toBe(503);
     expect(fetchSpy).not.toHaveBeenCalled();

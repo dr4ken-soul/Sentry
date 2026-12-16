@@ -3,7 +3,7 @@ import { evaluate } from "./evaluator";
 import type { Policy, TradeIntent } from "./types";
 
 const intent: TradeIntent = {
-  schema: "FIX.4.4:NewOrderSingle@JSONv1",
+  schema: "FIX.Latest:NewOrderSingle@JSONv1",
   header: { MsgType: "D" },
   ClOrdID: "demo-1",
   Symbol: "BTC/USD",

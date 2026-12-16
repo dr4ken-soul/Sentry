@@ -5,7 +5,7 @@ import { samplePolicy } from "~/lib/policy";
 import { deriveLiveCentaurState } from "~/components/landing/live-state";
 
 const demo: TradeIntent = {
-  schema: "FIX.4.4:NewOrderSingle@JSONv1",
+  schema: "FIX.Latest:NewOrderSingle@JSONv1",
   header: { MsgType: "D" },
   ClOrdID: "demo-1",
   Symbol: "BTC/USD",

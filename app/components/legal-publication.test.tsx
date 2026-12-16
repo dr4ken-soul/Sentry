@@ -1,13 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { readFile } from "node:fs/promises";
 import { renderToStaticMarkup } from "react-dom/server";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { LegalLinks } from "./LegalLinks";
 import { loader as privacyLoader } from "~/routes/privacy";
 import { loader as termsLoader } from "~/routes/terms";
 import { loader as rootLoader } from "~/root";
-
-const read = (name: string) => readFile(new URL("../../" + name, import.meta.url), "utf8");
 
 /**
  * The legal documents are published correctly.
