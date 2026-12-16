@@ -5,7 +5,7 @@
 - **Product:** Sentry
 - **Document status:** Specification for user review. Approved Gate 0–8 and subsequent product decisions are recorded below; genuinely unmade product/implementation decisions remain itemized in §12.
 - **Target:** Responsive browser application plus a server-side HTTP evaluation endpoint.
-- **Repository:** User-provided public repository at [github.com/dr4ken-soul/Sentry](https://github.com/dr4ken-soul/Sentry). The reviewed root contains `assets/`; no application code was observed. No code, package installation, account creation, service connection, or deployment is authorized by this document.
+- **Repository:** User-provided public repository at [github.com/dr4ken-soul/Sentry](https://github.com/dr4ken-soul/Sentry). Implementation, tests, migrations and the Vercel deployment now exist; production uses Supabase Postgres, with Cloudflare Workers/D1 retained for portability.
 - **Name note:** “Sentry” is the selected name. Trademark/domain availability has not been checked.
 
 ### Approved gate decisions
@@ -51,7 +51,7 @@ Landing
 
 **Live access status.** Confirmed 2026-12-15: the Centaur partner account and its data-display terms are confirmed, so the condition in this section is satisfied and live evidence is enabled. The rule below is unchanged and still governs when live evidence may be used: it is used only after the required account/licence/terms are confirmed.
 
-The public demo offers two strictly separated modes: (1) a deterministic check over synthetic fixture evidence labeled `SAMPLE DATA`, where the evaluator computes the result (no canned verdict); and (2) a live Centaur assessment only after the required account/licence/terms are confirmed. Until live access exists, live mode shows the actual unavailable status and configured fallback. Never display or mix fixture evidence as live. The application remains advisory: an external caller decides whether to honor the result.
+The public demo offers two strictly separated modes: (1) a deterministic check over synthetic fixture evidence labeled `SAMPLE DATA`, where the evaluator computes the result (no canned verdict); and (2) a live Centaur assessment only after the required account/licence/terms are confirmed. If the shared runtime gate later becomes unavailable, live mode shows the actual unavailable status and configured fallback. Never display or mix fixture evidence as live. The application remains advisory: an external caller decides whether to honor the result.
 
 ### Approved copy
 
@@ -66,7 +66,7 @@ The public demo offers two strictly separated modes: (1) a deterministic check o
 ### Account and persistence behavior
 
 - Landing and sample demo are public without login.
-- Anonymous assessment state/results may exist only for the current browser session. Do not imply cross-device or durable history.
+- Anonymous assessment history may exist only for the current browser session. Do not imply cross-device or durable anonymous history; the short-lived server-owned pending assessment used for save-run handoff is session-bound.
 - Account onboarding is required when a user chooses to save runs/policies or connect an external agent. No forced account wall before trying the demo.
 - Saved runs and policies are server-side and retained until the user deletes them, as approved. Deletion UX, deletion propagation, backups and legal retention boundaries require explicit implementation decisions.
 - Connecting an agent requires an account, per-agent credential lifecycle (create/revoke), request example and non-executing test. Never show a credential again in full after creation; final credential format and storage design are technical decisions subject to security review.
@@ -381,7 +381,7 @@ Completed profile decisions recorded on 2026-12-11:
 - FIX profile: FIX Latest `NewOrderSingle` in FIX JSON v1; crypto spot; Market (OrdType `1`) and Limit (`2`); Buy (Side `1`) and Sell (`2`); require StandardHeader with `MsgType=D` plus `ClOrdID`, `Symbol`, `Side`, `TransactTime`, `OrderQty`, `OrdType`; require `Price` only for Limit; require TimeInForce Day (`0`), GTC (`1`), IOC (`3`), or FOK (`4`); no GTD/expiry fields; reject unsupported order fields. Treat message as inert assessment input only; no venue-compatibility claim.
 - Symbol handling: canonical `BASE/QUOTE`; trim surrounding whitespace, uppercase asset codes, require exactly one slash, keep USD/USDT/USDC distinct, no automatic aliases (e.g. XBT→BTC), and reject pairs absent from the maintained Sentry-approved registry.
 - V1 account model: individual Privy-authenticated accounts only; self-service signup with Google or email; no teams/workspaces or role system.
-- Account session: seven-day session window refreshed while active; secure HTTP-only cookie; logout invalidates the server session.
+- Account sessions: Privy uses a signed 30-day HttpOnly cookie; the Better Auth fallback uses a seven-day window refreshed daily. Logout clears the corresponding session.
 - Public demo supports both a synthetic-fixture mode labeled `SAMPLE DATA` (real deterministic evaluator, not canned verdicts) and a separate live Centaur mode enabled only after access/terms confirmation. While live access is unavailable, show true unavailable state/fallback.
 - Configurable rule values are entered by the policy owner; no rules are pre-enabled and no numeric risk thresholds are preset.
 - Missing/stale evidence fallback options are `ALLOW`, `HOLD`, `BLOCK`; new policies default to `HOLD`.

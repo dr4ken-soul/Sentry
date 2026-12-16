@@ -101,4 +101,27 @@ describe("documentation and code agree", () => {
     expect(readme).toContain("COINGECKO_APPROVED_EXCHANGES");
   });
 
+  it("keeps current authentication, legal and deployment facts aligned", async () => {
+    const core = ["README.md", "APP_BLUEPRINT.md", "BUILD_GUIDE.md", "CLAUDE.md", "FRONTEND_SPEC.md", "AUDIT.md", "SPEC_AUDIT.md"];
+    for (const name of core) {
+      const text = await read(name);
+      expect(text).toMatch(/Privy/i);
+      expect(text).toMatch(/Better Auth/i);
+      expect(text).toMatch(/Vercel/i);
+      expect(text).toMatch(/Supabase/i);
+    }
+    const blueprint = await read("APP_BLUEPRINT.md");
+    for (const key of ["OPERATOR_LEGAL_NAME", "OPERATOR_LEGAL_ADDRESS", "PRIVACY_CONTACT_EMAIL", "LEGAL_PROCESSORS", "LEGAL_TRANSFER_LOCATIONS", "LEGAL_EFFECTIVE_DATE", "TERMS_GOVERNING_LAW"]) {
+      expect(blueprint).toContain(key);
+    }
+    expect(blueprint).toMatch(/independently/i);
+  });
+
+  it("marks dated research records as historical", async () => {
+    for (const name of [".research/frontend-audit.md", ".research/frontend-reaudit.md", ".research/persistence-contract.md", ".research/spec-conformance.md"]) {
+      const text = await read(name);
+      expect(text).toMatch(/Historical (audit snapshot|research)/i);
+    }
+  });
+
 });

@@ -1,4 +1,7 @@
 # Sentry frontend compliance audit
+
+> **Historical audit snapshot — 2026-12-14. Not the current implementation. The findings were subsequently closed; see `SPEC_AUDIT.md` and `AUDIT.md`. Privy Google/email authentication and the current Vercel/Supabase runtime post-date this audit.**
+
 > **Current-status note (2026-12-16):** This file is a dated research/audit record, not the live product-status source of truth. Production now uses Privy Google/email authentication, Supabase Postgres, published privacy/terms notices, and enabled live Centaur evidence. CoinGecko has a production API key, but its importer remains disabled until the operator separately records commercial-terms acceptance, enables the importer, and configures the approved exchange allowlist. See README.md, AUDIT.md, and SPEC_AUDIT.md for current status.
 
 

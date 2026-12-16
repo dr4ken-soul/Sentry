@@ -109,7 +109,7 @@ CoinGecko Basic is the selected production pair-candidate provider. Do not start
 
 Build the adapter and live-mode UI/state handling alongside `SAMPLE DATA`; do not postpone this code milestone while partner access is pending. Until the access and terms gates are confirmed, use contract tests/mocks only, keep actual Centaur requests disabled, and show the honest unavailable state. Do not present fixture responses as live.
 
-- Keep API key in Cloudflare secret binding; route all requests server-side.
+- Keep the API key in a server-side Vercel environment secret in production (or a Worker secret in the portable deployment); route all requests server-side.
 - Request minimum required scopes for the configured checks; do not request all available scopes.
 - Implement documented cursor pagination and bounded feed semantics. Do not rely on `since` alone to detect removals.
 - Preserve applied time range and partial/incomplete state. Distinguish events, positions, trade views and source messages; do not merge separate ID spaces.
@@ -155,8 +155,8 @@ Build the adapter and live-mode UI/state handling alongside `SAMPLE DATA`; do no
 
 ### Milestone 10 — Deployment and operations
 
-- Configure production secrets through Cloudflare secret bindings; ensure required secrets are declared and missing configuration fails clearly.
-- Configure allowed origins, OAuth redirect URIs, agent API auth, rate limits and D1 bindings per environment.
+- Configure production secrets through Vercel environment variables; ensure required secrets are declared and missing configuration fails clearly. Cloudflare secret bindings apply only to the portable Workers deployment.
+- Configure allowed origins, Privy methods/origins, Better Auth fallback settings, agent API auth, rate limits and provider/database settings per environment. D1 bindings apply only to the portable Workers deployment.
 - Deploy only after account, domain, costs and data-handling implications are approved.
 - Enable observability without logging secrets, full credentials or unnecessary sensitive intent/source content.
 - Document quota handling, migration/rollback, secret rotation, credential revocation and deletion procedures.
@@ -165,7 +165,7 @@ Build the adapter and live-mode UI/state handling alongside `SAMPLE DATA`; do no
 
 ## 3a. Environment configuration and where each value comes from
 
-The application ships with every integration implemented. Each integration activates as soon as its environment values are present, so no code change is needed to go live.
+The application ships with every integration implemented. Each integration activates only when all of its required environment values and operator flags are present, so no code change is needed to go live.
 
 | Variable | Purpose | Where to obtain it |
 |---|---|---|
@@ -173,20 +173,21 @@ The application ships with every integration implemented. Each integration activ
 | `BETTER_AUTH_URL` | Public origin of the deployment, e.g. `https://sentry-ten-gold.vercel.app` | The live URL of this deployment |
 | `BETTER_AUTH_TRUSTED_ORIGINS` | Comma-separated origins accepted for auth callbacks | The same public origin |
 | `PRIVY_APP_ID` / `PRIVY_APP_SECRET` | Privy authentication application credentials | Create/configure the Privy app, enable Google and email, register allowed origins, then store both values as server-only Vercel secrets |
-| `GOOGLE_REDIRECT_URI` | OAuth callback the Google client must accept | `https://sentry-ten-gold.vercel.app/auth/callback/google` |
+| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | Better Auth fallback Google credentials | Optional fallback configuration; Privy is the active production provider |
 | `DATABASE_URL` | Supabase Postgres connection string for durable storage (application traffic) | Supabase dashboard → your project → **Connect** → copy the **Transaction pooler** URI (port `6543`) |
 | `DATABASE_URL_UNPOOLED` | Supabase session-mode connection string used for migrations and schema checks | Same dashboard → **Connect** → copy the **Session pooler** URI (port `5432`), or the direct `db.<project-ref>.supabase.co:5432` host when the IPv4 add-on is enabled |
 | `CENTAUR_API_KEY` | Centaur Partner API key | `https://app.centaur.io/settings/api-keys` |
 | `CENTAUR_LIVE_ENABLED` | Enables live Centaur reads (`true`) | Set after the Centaur permission and Order Form are confirmed |
 | `COINGECKO_API_KEY` | CoinGecko API key | `https://www.coingecko.com/en/developers/dashboard` |
-| `COINGECKO_IMPORTER_ENABLED` | Enables the pair-candidate importer (`true`) | Set after a paid CoinGecko plan is active |
+| `COINGECKO_IMPORTER_ENABLED` | Enables the pair-candidate importer (`true`) | Set after the operator accepts the applicable CoinGecko terms and confirms the plan/use is permitted |
 | `COINGECKO_TERMS_ACCEPTED` | Records acceptance of CoinGecko's commercial terms (`true`) | Set after the operator has accepted the terms at `https://www.coingecko.com/en/api_terms` |
 | `COINGECKO_APPROVED_EXCHANGES` | Comma-separated CoinGecko exchange ids the operator approves for candidate discovery, e.g. `binance,kraken,coinbase` | The operator's own approved venue list. An empty value means the importer never calls the provider |
 | `COINGECKO_PRO` | Set to `true` when the key is a paid Pro key, which selects the Pro API root | Set from the CoinGecko plan in the dashboard |
 | `AGENT_CREDENTIAL_PEPPER` | Pepper used to hash agent credentials | Generate locally, e.g. `openssl rand -base64 48` |
 | `AUTH_DATABASE_PATH` | Local SQLite path used only when `DATABASE_URL` is absent | Any writable path; defaults to `.data/sentry.sqlite` locally |
 | `AI_PROVIDER` / `AI_API_KEY` | Optional non-authoritative explanation provider | The provider's console; the app stays fully functional without it |
-| `PRIVACY_CONTACT_EMAIL`, `OPERATOR_LEGAL_NAME`, `OPERATOR_LEGAL_ADDRESS` | Required for the published privacy notice | The operator's own details |
+| Privacy legal variables | `OPERATOR_LEGAL_NAME`, `OPERATOR_LEGAL_ADDRESS`, `PRIVACY_CONTACT_EMAIL`, `LEGAL_PROCESSORS`, `LEGAL_TRANSFER_LOCATIONS`, `LEGAL_EFFECTIVE_DATE` | The operator's own details and deployment facts |
+| Terms legal variables | `OPERATOR_LEGAL_NAME`, `OPERATOR_LEGAL_ADDRESS`, `PRIVACY_CONTACT_EMAIL`, `LEGAL_EFFECTIVE_DATE`, `TERMS_GOVERNING_LAW` | The operator's own details and governing-law choice |
 
 **Local run.** `npm run build` then `npm start`. The start script resolves the built server bundle (including the hashed Vercel-preset directory), loads `.env` automatically, and prints the URL it serves on.
 
@@ -211,7 +212,7 @@ The application ships with every integration implemented. Each integration activ
 | Area | Required verification |
 |---|---|
 | Product boundary | Every route and endpoint has no order execution, custody or funds side effect; advisory copy visible. |
-| Auth | Google callback exact redirect, state checks, safe return path, logout, session expiration, public demo no-login path. |
+| Auth | Privy Google/email login, token verification and session exchange; Better Auth Google fallback separately when used; safe return path, logout, session expiration and public demo no-login path. |
 | Authorization | Cross-account policy/run/credential access rejected; agent credential scoped to owner and allowed policy. |
 | Evaluation | Deterministic rules, all ALLOW/HOLD/BLOCK paths, unknowns, partial results, freshness threshold boundaries, fallback, invalid request, duplicate request and stale response races. |
 | Pair registry / CoinGecko | Plan/license covers the Sentry use; server-only key; IDs not symbols; CEX-only ticker data, full pagination, daily bounded import, credit/rate budget, stale/anomaly filtering, manual review, duplicate/currency handling, attribution, incomplete-import retention, no vendor price in verdict. Implemented in `app/lib/coingecko-client.ts` and `app/lib/pair-registry.ts`: the client selects the Demo/Pro base URL and header, classifies every documented error code, retries only transient failures, and paginates `/exchanges/{id}/tickers` with `order=base_target` under a hard page cap. The projection keeps only base, target, exchange id and observation time, and discards price, volume, logos and raw payloads. |
@@ -222,14 +223,14 @@ The application ships with every integration implemented. Each integration activ
 | Motion | Gate Trace only after completed assessment; static reduced-motion equivalent; no blocking input or fake progress. |
 | Assets | Use the repository hero image as supplied at 16:9 without further edits or reframing; flat fallback; brand only if supplied. |
 | Secrets | Search built client assets, source maps, logs and network requests for secret leakage; rotate immediately if exposed. |
-| Platform limits | Test Workers/D1 quota/timeouts and graceful unavailable state; no false permissive verdict on infrastructure failure. |
+| Platform limits | Test Vercel/Supabase/provider quota and timeout behavior with graceful unavailable states; retain Workers/D1 tests for the portability path. |
 
 ## 5. Release and definition of done
 
 - User has approved the final spec, blueprint, project instructions and build plan.
 - Every approved route, flow, state and API contract is implemented or explicitly reported as externally blocked with user approval; no silent omissions.
 - All verification in §4 is run and results recorded. Do not state “passed” without evidence.
-- Centaur production permission, terms, data-retention/source-link policy and disclosures are confirmed before live launch.
+- Centaur production permission, terms, data-retention/source-link policy and disclosures were confirmed before live launch on 2026-12-15.
 - No secrets in client bundle/logs; account and agent access controls verified.
 - Responsive/accessibility review completed; no unsupported metrics, fake live data or fabricated assets.
 - Deployment only after explicit user authorization and account/cost approval.

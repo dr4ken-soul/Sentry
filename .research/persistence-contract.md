@@ -1,5 +1,8 @@
 # Sentry durable persistence contract for the shipped Vercel deployment
 
+
+> **Historical research — 2026-12-14. Superseded before implementation by the operator decision to use Supabase Postgres. Neon remains a researched alternative only. The shipped production runtime is Vercel React Router with Supabase; Cloudflare/D1 remains portable compatibility.**
+
 **Research date:** 2026-12-14  
 **Repository inspected:** `/root/Sentry` (read-only; this file is the only write)  
 **Decision:** Use **Neon Postgres through Vercel Marketplace** for Sentry's durable production database. Do not use the current per-instance SQLite file, and do not make D1 the primary Vercel database.
