@@ -79,6 +79,8 @@ These were researched against the vendors' own documentation and are implemented
 
 ### Live evidence access gate
 
+Confirmed 2026-12-15: the Centaur partner account and its data-display terms are confirmed, so the condition in this section is satisfied and live evidence is enabled.
+
 - One shared gate lives in `app/lib/centaur-access.ts` and is used by the landing live branch, `POST /api/checks/live` and the Sources evidence ledger. Never add a second, surface-specific gate.
 - Live access requires `CENTAUR_API_KEY`, `CENTAUR_LIVE_ENABLED=true` and `CENTAUR_ACCESS_TERMS_CONFIRMED=true`. The operator's legal identity is deliberately NOT part of this gate: it is required to PUBLISH the privacy notice and the terms, not to run an assessment. The specification asks only for the account/licence/terms confirmation before live evidence is used.
 - `CENTAUR_ACCESS_TERMS_CONFIRMED=true` is the operator asserting that the Centaur partner access, licence and terms permit this use. The application must never set it on the operator's behalf and must never invent an access, licence or terms fact.

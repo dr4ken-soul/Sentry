@@ -49,6 +49,8 @@ Landing
   → inspect source / retry / return to edit / connect an agent
 ```
 
+**Live access status.** Confirmed 2026-12-15: the Centaur partner account and its data-display terms are confirmed, so the condition in this section is satisfied and live evidence is enabled. The rule below is unchanged and still governs when live evidence may be used: it is used only after the required account/licence/terms are confirmed.
+
 The public demo offers two strictly separated modes: (1) a deterministic check over synthetic fixture evidence labeled `SAMPLE DATA`, where the evaluator computes the result (no canned verdict); and (2) a live Centaur assessment only after the required account/licence/terms are confirmed. Until live access exists, live mode shows the actual unavailable status and configured fallback. Never display or mix fixture evidence as live. The application remains advisory: an external caller decides whether to honor the result.
 
 ### Approved copy
@@ -352,7 +354,7 @@ Use the supplied `assets/hero-image.jpg` at its existing 16:9 framing without al
 - Gate Trace occurs once after result, never delays the verdict, and has a static reduced-motion state.
 - Responsive layouts work at 360px, tablet, desktop and 200% zoom without horizontal page overflow.
 - No unsupported metrics, testimonials, logos, screenshots or claims appear.
-- Exact production Centaur and AI data flows are not enabled until required permissions/terms are confirmed.
+- Exact production Centaur and AI data flows are not enabled until required permissions/terms are confirmed. The Centaur condition is satisfied as of 2026-12-15 and live evidence is enabled; the optional AI data flow stays off until its own approval and configuration.
 
 ## 12. Remaining decisions and external gates
 

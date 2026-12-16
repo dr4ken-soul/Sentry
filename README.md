@@ -13,12 +13,21 @@ npm run typecheck
 npm run build
 ```
 
-The public Check runs a deterministic evaluator over explicitly labeled `SAMPLE DATA`. `LIVE CENTAUR` remains unavailable until partner access and data-display permission are confirmed. Agent credentials are shown once and only hashes are persisted.
+The public Check runs a deterministic evaluator over explicitly labeled `SAMPLE DATA`. A strictly separate `LIVE CENTAUR` branch is available on the server and is enabled when the partner credential, live enablement and the access/licence/terms confirmation are all present. The two modes never mix, and a live result is never labelled as sample or the other way round. Agent credentials are shown once and only hashes are persisted.
 
 ## Deployment architecture
 
-The production server build uses React Router framework mode and the official `@vercel/react-router` preset. The Better Auth schema in `migrations/0000_better_auth.sql` and Sentry tables in `migrations/0001_sentry.sql` preserve Cloudflare D1 compatibility. Local/Vercel development uses a Better Auth SQLite fallback; production Cloudflare deployment can bind D1 through the same repository boundary. Required secrets are listed in `.env.example` and must never be committed.
+The production server build uses React Router framework mode and the official `@vercel/react-router` preset, deployed on Vercel. Durable storage is Supabase Postgres: `DATABASE_URL` is the transaction pooler (port `6543`) used at runtime and `DATABASE_URL_UNPOOLED` is the session-mode URL (port `5432`) used for schema changes. The deployed application applies its own idempotent schema at boot, so no manual migration command is required. The Better Auth schema in `migrations/0000_better_auth.sql` and the Sentry tables in `migrations/0001_sentry.sql` also preserve Cloudflare D1 compatibility, and a D1 binding can still be used through the same repository boundary. Required secrets are listed in `.env.example` and must never be committed.
 
-## External blockers
+## Current status
 
-Google OAuth, Better Auth persistence, Centaur live access/display rights, CoinGecko Basic license confirmation, production D1 binding, and operator legal/privacy facts require user-provided credentials and approvals.
+| Area | State |
+|---|---|
+| Durable persistence (Supabase Postgres) | **Connected** — schema applied at boot; `database: true` in `/api/health` |
+| Centaur live evidence | **Enabled** — every documented scope reaches 200, including the partner-only `webhooks.manage` |
+| Google OAuth | **Awaiting credentials** — the code is complete; `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET` and a published consent screen are still required |
+| CoinGecko pair candidates | **Awaiting credentials** — needs `COINGECKO_API_KEY`, accepted terms and a paid plan |
+| Privacy notice and terms | **Unpublished** — they are published only once the operator's legal facts are supplied |
+| Optional AI explanation | **Off** — enabled only when `AI_PROVIDER`/`AI_API_KEY` are set; it never affects the deterministic verdict |
+
+The remaining items need operator-supplied credentials or approvals, not further implementation.

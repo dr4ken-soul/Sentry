@@ -1,9 +1,13 @@
 import type { Route } from "./+types/api.health";
 import { resolveDatabaseConfig } from "~/lib/database-url";
+import { resolveCentaurAccess } from "~/lib/centaur-access";
+import { resolveApprovedPairRegistry } from "~/lib/approved-pair-registry";
 import { lastBootstrapState } from "~/lib/schema-bootstrap.server";
 
 export async function loader(_: Route.LoaderArgs) {
   const config = resolveDatabaseConfig(process.env);
+  const liveAccess = resolveCentaurAccess(process.env);
+  const registry = resolveApprovedPairRegistry();
   return Response.json({
     status: "ok",
     configured: {
@@ -16,6 +20,13 @@ export async function loader(_: Route.LoaderArgs) {
       database: config.mode === "postgres" || Boolean(process.env.DB),
       databaseProvider: config.provider,
       databaseSchema: lastBootstrapState,
+    },
+    live: {
+      enabled: process.env.CENTAUR_LIVE_ENABLED === "true",
+      access: liveAccess.allowed,
+      missing: liveAccess.missing,
+      approvedRegistry: registry ? registry.version : null,
+      approvedRegistryReviewedAt: registry?.reviewedAt ?? null,
     },
   });
 }
