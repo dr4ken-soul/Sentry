@@ -107,10 +107,22 @@ export function completeTermsConfiguration(configuration: LegalConfiguration): C
  * own server-verified publication configuration is complete.
  */
 export function LegalLinks({ configuration }: { configuration?: LegalConfiguration }) {
-  const rootData = useRouteLoaderData<{ legalConfiguration?: LegalConfiguration }>("root");
-  const effectiveConfiguration = configuration ?? rootData?.legalConfiguration ?? {};
-  const privacyPublished = completePrivacyConfiguration(effectiveConfiguration) !== null;
-  const termsPublished = completeTermsConfiguration(effectiveConfiguration) !== null;
+  // The root loader exposes only the per-notice publication STATES, never the
+  // legal values themselves, so a partly supplied configuration is not leaked
+  // to the browser. An explicit configuration argument is still accepted for
+  // server-rendered use.
+  const rootData = useRouteLoaderData<{
+    legalPublication?: {
+      privacy?: { published?: boolean };
+      terms?: { published?: boolean };
+    };
+  }>("root");
+  const privacyPublished = configuration
+    ? completePrivacyConfiguration(configuration) !== null
+    : rootData?.legalPublication?.privacy?.published === true;
+  const termsPublished = configuration
+    ? completeTermsConfiguration(configuration) !== null
+    : rootData?.legalPublication?.terms?.published === true;
   if (!privacyPublished && !termsPublished) return null;
 
   return <nav aria-label="Legal">

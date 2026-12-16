@@ -35,7 +35,9 @@ export function loader() {
       privacy,
       terms,
     },
-    legalConfiguration: configuration,
+    // The raw legal values are NOT shipped to the browser. Only the
+    // per-notice publication states are exposed; the values themselves are
+    // rendered server-side inside a published notice.
   };
 }
 

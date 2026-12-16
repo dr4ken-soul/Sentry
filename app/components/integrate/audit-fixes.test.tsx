@@ -58,9 +58,13 @@ describe("legal publication", () => {
 
       const privacy = await privacyLoader();
       const terms = await termsLoader();
-      expect(privacy.status).toBe(404);
-      expect(await privacy.text()).toMatch(/not published/i);
-      expect(terms.status).toBe(200);
+      // An unpublished notice is a 404 Response.
+      expect(privacy).toBeInstanceOf(Response);
+      expect((privacy as Response).status).toBe(404);
+      expect(await (privacy as Response).text()).toMatch(/not published/i);
+      // A published notice returns loader DATA so the route renders it.
+      expect(terms).not.toBeInstanceOf(Response);
+      expect((terms as { facts?: { governingLaw?: string } }).facts?.governingLaw).toBe("England and Wales");
     } finally {
       process.env = previous;
     }
@@ -73,17 +77,16 @@ describe("legal publication", () => {
       const privacy = await privacyLoader();
       const terms = await termsLoader();
 
-      expect(privacy.status).toBe(200);
-      const privacyBody = await privacy.text();
-      expect(privacyBody).toContain("Example Operator Ltd");
-      expect(privacyBody).toContain("1 Example Street");
-      expect(privacyBody).toContain("[REDACTED_EMAIL]");
-      expect(privacyBody).toContain("Google OAuth, Cloudflare, CoinGecko");
-      expect(privacyBody).toContain("United States, European Economic Area");
-      expect(privacyBody).toContain("2026-01-01");
-      expect(terms.status).toBe(200);
-      const termsBody = await terms.text();
-      expect(termsBody).toContain("England and Wales");
+      expect(privacy).not.toBeInstanceOf(Response);
+      const privacyFacts = (privacy as { facts?: Record<string, string> }).facts;
+      expect(privacyFacts?.legalName).toBe("Example Operator Ltd");
+      expect(privacyFacts?.legalAddress).toContain("1 Example Street");
+      expect(privacyFacts?.privacyContactEmail).toBeTruthy();
+      expect(privacyFacts?.processors).toContain("Google OAuth");
+      expect(privacyFacts?.transferLocations).toContain("United States");
+      expect(privacyFacts?.effectiveDate).toBe("2026-01-01");
+      expect(terms).not.toBeInstanceOf(Response);
+      expect((terms as { facts?: { governingLaw?: string } }).facts?.governingLaw).toBe("England and Wales");
     } finally {
       process.env = previous;
     }

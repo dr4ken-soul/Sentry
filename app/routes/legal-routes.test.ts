@@ -19,9 +19,11 @@ describe("unpublished legal documents", () => {
         delete process.env[key];
       }
       const unpublishedPrivacy = privacyLoader({ request: new Request("https://sentry.test/privacy") });
-      expect(unpublishedPrivacy.status).toBe(404);
+      expect(unpublishedPrivacy).toBeInstanceOf(Response);
+      expect((unpublishedPrivacy as Response).status).toBe(404);
       const unpublishedTerms = termsLoader({ request: new Request("https://sentry.test/terms") });
-      expect(unpublishedTerms.status).toBe(404);
+      expect(unpublishedTerms).toBeInstanceOf(Response);
+      expect((unpublishedTerms as Response).status).toBe(404);
 
       process.env.OPERATOR_LEGAL_NAME = "Example Operator";
       process.env.OPERATOR_LEGAL_ADDRESS = "1 Example Street";
@@ -31,10 +33,14 @@ describe("unpublished legal documents", () => {
       process.env.LEGAL_EFFECTIVE_DATE = "2026-01-01";
       process.env.TERMS_GOVERNING_LAW = "Example Jurisdiction";
 
+      // A published notice returns loader DATA so the route renders it rather
+      // than emitting raw JSON.
       const publishedPrivacy = privacyLoader({ request: new Request("https://sentry.test/privacy") });
-      expect(publishedPrivacy.status).toBe(200);
+      expect(publishedPrivacy).not.toBeInstanceOf(Response);
+      expect((publishedPrivacy as { facts?: { legalName?: string } }).facts?.legalName).toBe("Example Operator");
       const publishedTerms = termsLoader({ request: new Request("https://sentry.test/terms") });
-      expect(publishedTerms.status).toBe(200);
+      expect(publishedTerms).not.toBeInstanceOf(Response);
+      expect((publishedTerms as { facts?: { governingLaw?: string } }).facts?.governingLaw).toBe("Example Jurisdiction");
     } finally {
       for (const key of Object.keys(previous)) {
         if (previous[key] === undefined) delete process.env[key];

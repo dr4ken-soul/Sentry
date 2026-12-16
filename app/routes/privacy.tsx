@@ -27,10 +27,12 @@ export function loader(args: { request?: Request } = {}) {
       headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" },
     });
   }
-  return Response.json({
+  // On publication the loader returns DATA so the route renders the notice.
+  // Returning a Response here would emit raw JSON instead of the notice.
+  return {
     facts: completePrivacyConfiguration(current),
     requestUrl: request?.url,
-  }, { status: 200, headers: { "cache-control": "no-store" } });
+  };
 }
 
 export default function Privacy({ loaderData }: { loaderData: { facts: ReturnType<typeof completePrivacyConfiguration> } }) {

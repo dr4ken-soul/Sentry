@@ -28,10 +28,12 @@ export function loader(args: { request?: Request } = {}) {
       headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" },
     });
   }
-  return Response.json({
+  // On publication the loader returns DATA so the route renders the terms.
+  // Returning a Response here would emit raw JSON instead of the document.
+  return {
     facts: completeTermsConfiguration(current),
     requestUrl: request?.url,
-  }, { status: 200, headers: { "cache-control": "no-store" } });
+  };
 }
 
 export default function Terms({ loaderData }: { loaderData: { facts: ReturnType<typeof completeTermsConfiguration> } }) {

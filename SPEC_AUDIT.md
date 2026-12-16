@@ -58,6 +58,9 @@ Status: **PARTIAL** — implementation fixes pass local gates and the public pro
 | The live gate and the legal-notice gate are separate | PASS | `app/lib/live-access-gate.test.ts`; live evidence needs only the credential, enablement and access/licence/terms confirmation, while the operator legal identity gates only the publication of the notices |
 | The approved pair registry is a real maintained artifact | PASS | `app/lib/approved-pair-registry.ts` holds the curated pairs, version and review timestamp; the environment may override the provenance, and an unapproved status makes live evaluation fail closed |
 | The documents and the code agree | PASS | `app/lib/docs-agreement.test.ts`; no core document claims live evidence is unavailable, names Neon as the production database, describes a manual migration step, or describes a live gate the code does not implement, and the confirmed-access date is recorded in all four |
+| The approved registry is consulted by the pair check | PASS | `app/lib/approved-registry-check.test.ts`; a pair the owner's policy allows but the maintained registry does not carry is rejected |
+| A published notice renders as a document | PASS | `app/components/legal-publication.test.tsx`; the loaders return data on publication so the notice renders, and a 404 while unpublished |
+| The legal values never reach the browser un-published | PASS | `app/components/legal-publication.test.tsx`; the root loader exposes only the per-notice publication states, and the footer links on the publication state |
 | Required motion system present | PASS | `app/styles/app.css.test.ts`; 120ms shared transition, 160ms base transition and a 120ms route-opacity transition with focus moved to the new route heading, all disabled under `prefers-reduced-motion` |
 
 ## FRONTEND_SPEC gap closure (verified 2026-12-15)

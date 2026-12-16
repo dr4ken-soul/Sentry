@@ -26,7 +26,7 @@ describe("root legal publication state", () => {
     }
   });
 
-  it("reports published and exposes the same complete facts used by legal loaders", () => {
+  it("reports published without shipping the legal values to the browser", () => {
     const previous = { ...process.env };
     try {
       Object.assign(process.env, complete);
@@ -34,7 +34,9 @@ describe("root legal publication state", () => {
       expect(data.legalPublication.published).toBe(true);
       expect(data.legalPublication.privacy.published).toBe(true);
       expect(data.legalPublication.terms.published).toBe(true);
-      expect(data.legalConfiguration).toEqual(complete);
+      // The raw values stay on the server; only the publication states ship.
+      expect((data as Record<string, unknown>).legalConfiguration).toBeUndefined();
+      expect(JSON.stringify(data)).not.toContain("Example Operator Ltd");
     } finally {
       process.env = previous;
     }

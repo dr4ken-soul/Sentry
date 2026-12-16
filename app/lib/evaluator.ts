@@ -28,6 +28,7 @@ export interface PairRegistryEnvironment {
 /** Resolves maintained Sentry registry metadata without inventing facts. */
 /** The registry provenance now lives in the maintained registry module. */
 export { resolveApprovedPairRegistry } from "./approved-pair-registry";
+import { isApprovedPair } from "./approved-pair-registry";
 
 export function evaluate(
   intent: TradeIntent,
@@ -40,8 +41,22 @@ export function evaluate(
   const checks: EvaluationResult["checks"]=[]; const symbol=normalizeSymbol(intent.Symbol); const r=policy.rules;
   const pairRule=r.PAIR_ALLOWLIST;
   const pairMissing=configuredRule(pairRule,pairRule.allowedPairs);
-  const pair=!pairRule.enabled?"not_applicable":pairMissing?"unknown":!(pairRule.allowedPairs??[]).map(normalizeSymbol).includes(symbol)?"fail":"pass";
-  checks.push({checkId:"PAIR_ALLOWLIST",outcome:pair,reason:pairRule.enabled?(pairMissing?"Pair allowlist has no configured pairs":pair==="fail"?`${symbol} is not in the approved pair set`:`${symbol} is in the approved pair set`):"Rule is not enabled"});
+  // The maintained approved registry is consulted independently of the
+  // owner's policy list: a pair the policy allows but the registry does not
+  // carry is still rejected.
+  const inRegistry=isApprovedPair(symbol);
+  const inPolicy=(pairRule.allowedPairs??[]).map(normalizeSymbol).includes(symbol);
+  const pair=!pairRule.enabled?"not_applicable":pairMissing?"unknown":!inPolicy?"fail":!inRegistry?"fail":"pass";
+  const pairReason=pairRule.enabled
+    ? pairMissing
+      ? "Pair allowlist has no configured pairs"
+      : !inRegistry
+        ? `${symbol} is not in the maintained approved registry`
+        : !inPolicy
+          ? `${symbol} is not in the approved pair set`
+          : `${symbol} is in the approved pair set`
+    : "Rule is not enabled";
+  checks.push({checkId:"PAIR_ALLOWLIST",outcome:pair,reason:pairReason});
   const sideRule=r.SIDE_ALLOWLIST, sideMissing=configuredRule(sideRule,sideRule.allowedSides);
   const side=!sideRule.enabled?"not_applicable":sideMissing?"unknown":!(sideRule.allowedSides??[]).includes(intent.Side)?"fail":"pass";
   checks.push({checkId:"SIDE_ALLOWLIST",outcome:side,reason:sideRule.enabled?(sideMissing?"Side allowlist has no configured sides":side==="fail"?"Side is not allowed":"Side is allowed"):"Rule is not enabled"});
