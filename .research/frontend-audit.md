@@ -1,4 +1,6 @@
 # Sentry frontend compliance audit
+> **Current-status note (2026-12-16):** This file is a dated research/audit record, not the live product-status source of truth. Production now uses Privy Google/email authentication, Supabase Postgres, published privacy/terms notices, and enabled live Centaur evidence. CoinGecko has a production API key, but its importer remains disabled until the operator separately records commercial-terms acceptance, enables the importer, and configures the approved exchange allowlist. See README.md, AUDIT.md, and SPEC_AUDIT.md for current status.
+
 
 **Audit date:** 2026-12-14  
 **Specification:** `FRONTEND_SPEC.md` (read in full)  
@@ -76,7 +78,7 @@ The frontend is **not materially complete against the specification**. The stron
 
 ### 9. There is no Save run action or account-onboarding handoff
 - **Spec:** §3/§7 — “Save run/policy | click | account onboarding if anonymous, then server persistence… resume intended action after successful onboarding.” §2 says saving runs requires account onboarding.
-- **Code:** `app/routes/check.tsx:17` has no Save run control. `app/routes/runs.tsx:14-96` reads/deletes records but exposes no save action. The only Google sign-in control on Runs appears inside the 401 error region (`app/routes/runs.tsx:71`).
+- **Code:** `app/routes/check.tsx:17` has no Save run control. `app/routes/runs.tsx:14-96` reads/deletes records but exposes no save action. The only Privy Google/email sign-in control on Runs appears inside the 401 error region (`app/routes/runs.tsx:71`).
 - **Severity:** **BLOCKER**
 - **Minimal fix:** Add `Save run` to a completed result, explain why authentication is needed, start Google onboarding, and resume saving the intended result after successful authentication.
 
@@ -94,7 +96,7 @@ The frontend is **not materially complete against the specification**. The stron
 
 ### 12. Policies has no onboarding control or intended-action resume
 - **Spec:** §3/§7 — saving a policy must request account onboarding and resume the intended action. §5 Policies — “Account onboarding is required to save.”
-- **Code:** `app/routes/policies.tsx:38-42` handles a 401 by setting only the text `Sign in with Google to save policies.`; the component imports no `GoogleSignIn` and provides no sign-in control. Therefore an anonymous visitor cannot start onboarding from this screen.
+- **Code:** `app/routes/policies.tsx:38-42` handles a 401 by setting only the text `Sign in to save policies.`; the component imports no `GoogleSignIn` and provides no sign-in control. Therefore an anonymous visitor cannot start onboarding from this screen.
 - **Severity:** **BLOCKER**
 - **Minimal fix:** Render the Google onboarding control at the point of save/401, retain the draft, and resubmit the same intended policy after authentication.
 

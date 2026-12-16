@@ -9,7 +9,7 @@ import { openPrivyLogin } from "~/lib/privy-auth-flow";
  * `PrivyBridge`, which exchanges the Privy access token for Sentry's signed
  * session cookie. Without Privy it falls back to Better Auth's Google flow.
  */
-export function GoogleSignIn({ callbackPath = "/runs", label = "Sign in with Google" }: { callbackPath?: string; label?: string }) {
+export function GoogleSignIn({ callbackPath = "/runs", label = "Sign in or create account" }: { callbackPath?: string; label?: string }) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
 
@@ -30,7 +30,7 @@ export function GoogleSignIn({ callbackPath = "/runs", label = "Sign in with Goo
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok || !data.url) {
-        setError(data.message ?? "Google sign-in is not available yet.");
+        setError(data.message ?? "Sign-in is not available yet.");
         setPending(false);
         return;
       }

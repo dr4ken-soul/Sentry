@@ -2,7 +2,7 @@
 
 ## Purpose and status
 
-This guide turns the approved product decisions into an implementation order. It is a plan only: no application code, package installation, Cloudflare resource, OAuth client, Centaur credential, AI service or deployment has been created. Begin only after the user approves `FRONTEND_SPEC.md`, `APP_BLUEPRINT.md`, `CLAUDE.md` and this guide and explicitly authorizes implementation.
+This guide records the approved implementation and verification order. The application now exists, is deployed on Vercel, uses Supabase Postgres, uses Privy for Google/email account authentication, publishes the privacy notice and terms, and has live Centaur evidence enabled. CoinGecko commercial activation, D1 portability and optional AI remain operator-gated.
 
 The product boundary is advisory: a proposed trade is evaluated, not executed. Do not add an exchange/broker, wallet, custody, order submission or guarantee of safety/profit.
 
@@ -26,7 +26,7 @@ The product boundary is advisory: a proposed trade is evaluated, not executed. D
 **Already approved:**
 - FIX Latest `NewOrderSingle` / FIX JSON v1 crypto-spot profile, `BASE/QUOTE`, Market/Limit, Buy/Sell, required core fields, required TIF Day/GTC/IOC/FOK; see `APP_BLUEPRINT.md` §5.2. The intent is inert assessment input, never forwarded to a venue.
 - Configurable policy catalog: allowed pairs; allowed side/order type; max base quantity; limit-order quote-notional cap when directly calculable; required Centaur evidence presence/freshness. User enters rule values; no rules or numeric thresholds are pre-enabled. Missing/stale fallback is ALLOW/HOLD/BLOCK; new policies default to HOLD.
-- Individual Google accounts; self-service for any email-verified Google account; no teams/workspaces/roles.
+- Individual accounts; self-service Google or email authentication through Privy; no teams/workspaces/roles.
 - Working advisory disclosure approved pending legal review; active user records and linked data deleted immediately after confirmed deletion; backups expire within 30 days, subject to platform/legal verification.
 - The selected hero image and symbol-only logo/favicon are already in the repository; use each supplied file as-is. Do not add a wordmark.
 
@@ -42,7 +42,7 @@ The product boundary is advisory: a proposed trade is evaluated, not executed. D
 
 ### Source and security review
 
-1. Re-fetch current official React Router, Cloudflare Vite/Workers/D1, Better Auth, Google OAuth and Centaur docs applicable to selected versions.
+1. Re-fetch current official React Router, Vercel/Supabase, Privy, Better Auth and Centaur docs applicable to selected versions.
 2. Review exact package release, license, supported runtime, security advisories and configuration guides before install. Prior web searches are discovery only.
 3. Review Centaur Partner API terms with the project owner and confirm an Order Form/access scope before production.
 4. Verify current Cloudflare Workers/D1 limits, build/deploy pricing and free-tier behavior. Free-first is not unlimited-free.
@@ -62,9 +62,9 @@ The product boundary is advisory: a proposed trade is evaluated, not executed. D
 
 ### Milestone 2 — Authentication foundation
 
-- Configure Better Auth for the verified Workers/D1 integration and Google OAuth.
-- Register exact redirect URIs for local, preview and production environments. Keep client secret and auth secret in Worker secret bindings.
-- Allow self-service individual accounts for any Google-authenticated user with verified email; no team/workspace roles in v1.
+- Configure Privy for Google and email authentication, with the server verifying Privy access tokens and issuing Sentry's signed session cookie; retain Better Auth as a fallback boundary.
+- Register exact allowed origins in Privy for local, preview and production environments. Keep `PRIVY_APP_ID`, `PRIVY_APP_SECRET`, the auth secret and provider credentials in server-only environment bindings.
+- Allow self-service individual accounts for Google or email; no team/workspace roles in v1.
 - Target a seven-day session window refreshed while active, secure HTTP-only cookie, and server-side invalidation on logout. Implement safe return paths, state validation, session hydration, and error/cancel states.
 - Apply auth only to durable save/policy and integration credential operations; public demo remains usable without login.
 
@@ -172,7 +172,7 @@ The application ships with every integration implemented. Each integration activ
 | `BETTER_AUTH_SECRET` | Signs sessions and cookies. Must be at least 32 characters of high entropy | Generate locally, e.g. `openssl rand -base64 48`, then set it in the Vercel project environment variables |
 | `BETTER_AUTH_URL` | Public origin of the deployment, e.g. `https://sentry-ten-gold.vercel.app` | The live URL of this deployment |
 | `BETTER_AUTH_TRUSTED_ORIGINS` | Comma-separated origins accepted for auth callbacks | The same public origin |
-| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | Google OAuth client credentials | Google Cloud Console → APIs & Services → Credentials → OAuth client ID. Add the client secret as well |
+| `PRIVY_APP_ID` / `PRIVY_APP_SECRET` | Privy authentication application credentials | Create/configure the Privy app, enable Google and email, register allowed origins, then store both values as server-only Vercel secrets |
 | `GOOGLE_REDIRECT_URI` | OAuth callback the Google client must accept | `https://sentry-ten-gold.vercel.app/auth/callback/google` |
 | `DATABASE_URL` | Supabase Postgres connection string for durable storage (application traffic) | Supabase dashboard → your project → **Connect** → copy the **Transaction pooler** URI (port `6543`) |
 | `DATABASE_URL_UNPOOLED` | Supabase session-mode connection string used for migrations and schema checks | Same dashboard → **Connect** → copy the **Session pooler** URI (port `5432`), or the direct `db.<project-ref>.supabase.co:5432` host when the IPv4 add-on is enabled |
@@ -198,13 +198,13 @@ The application ships with every integration implemented. Each integration activ
 
 **Live evidence gate.** Live Centaur evidence is available only when every gate is satisfied: `CENTAUR_API_KEY`, `CENTAUR_LIVE_ENABLED=true` and `CENTAUR_ACCESS_TERMS_CONFIRMED=true`. The operator's legal identity is deliberately not part of this gate; it is required to publish the privacy notice and the terms, not to run an assessment. The gate is shared by the landing page, `POST /api/checks/live` and the Sources evidence ledger (`app/lib/centaur-access.ts`), so those surfaces always agree. If a gate is missing, the app reports the truthful unavailable/fallback state and names the missing gates — it never substitutes sample evidence into a live path and never fabricates a live verdict.
 
-**Legal publication.** Each notice is gated independently and its loader returns a 404 plain-text response until every fact it needs is present. Privacy needs `OPERATOR_LEGAL_NAME`, `OPERATOR_LEGAL_ADDRESS`, `PRIVACY_CONTACT_EMAIL`, `LEGAL_PROCESSORS`, `LEGAL_TRANSFER_LOCATIONS` and `LEGAL_EFFECTIVE_DATE`. Terms needs `OPERATOR_LEGAL_NAME`, `OPERATOR_LEGAL_ADDRESS`, `PRIVACY_CONTACT_EMAIL`, `LEGAL_EFFECTIVE_DATE` and `TERMS_GOVERNING_LAW`. The routes stay registered so a published footer link always resolves, and the footer shows a link only once that notice is published.
+**Legal publication.** The privacy notice and terms are published in production with the operator's configured identity, email address/contact, processors, transfer locations, effective date and governing law. The publication mechanism remains gated: each notice is independently published only when every fact it needs is present, and its loader returns a 404 plain-text response until then. Privacy needs `OPERATOR_LEGAL_NAME`, `OPERATOR_LEGAL_ADDRESS`, `PRIVACY_CONTACT_EMAIL`, `LEGAL_PROCESSORS`, `LEGAL_TRANSFER_LOCATIONS` and `LEGAL_EFFECTIVE_DATE`. Terms needs `OPERATOR_LEGAL_NAME`, `OPERATOR_LEGAL_ADDRESS`, `PRIVACY_CONTACT_EMAIL`, `LEGAL_EFFECTIVE_DATE` and `TERMS_GOVERNING_LAW`. The routes stay registered so a published footer link always resolves, and the footer shows a link only once that notice is published.
 
 **Live pair registry.** A live assessment additionally needs the maintained Sentry-approved pair registry: `SENTRY_PAIR_REGISTRY_VERSION`, `SENTRY_PAIR_REGISTRY_REVIEWED_AT` and `SENTRY_PAIR_REGISTRY_REVIEW_STATUS=approved`. Without it, live evaluation fails closed with 503 rather than reporting the sample fixture.
 
 **AI explanation.** The explanation is optional and independent: set `AI_PROVIDER` and `AI_API_KEY` to enable it. `POST /api/explain` never returns a verdict, so an AI failure never changes the deterministic assessment.
 
-**Google OAuth publishing.** The OAuth consent screen must be **External** and **published to "In production"** with the **Publish app** button. While it is in Testing, only accounts on the test-user allowlist can sign in and those authorisations expire after seven days. Once published, any Google account can sign up normally. Sentry requests only `openid`, `email` and `profile`, so no sensitive or restricted scope verification is required; publishing without brand verification is allowed, with the app name and logo omitted from the consent screen and an "unverified app" notice shown to users.
+**Privy authentication status.** Production account authentication uses Privy with Google and email enabled. `PRIVY_APP_ID` and `PRIVY_APP_SECRET` are configured in Vercel production and the allowed production origin is registered. The browser opens the Privy modal; after asynchronous completion the server verifies the Privy access token before issuing Sentry's signed HttpOnly session cookie. Direct Better Auth Google OAuth remains an optional fallback and is not required for production sign-in.
 
 ## 4. Verification matrix
 

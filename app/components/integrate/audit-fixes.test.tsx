@@ -9,7 +9,7 @@ const completeLegalConfiguration: LegalConfiguration = {
   OPERATOR_LEGAL_NAME: "Example Operator Ltd",
   OPERATOR_LEGAL_ADDRESS: "1 Example Street, Example City",
   PRIVACY_CONTACT_EMAIL: "[REDACTED_EMAIL]",
-  LEGAL_PROCESSORS: "Google OAuth, Cloudflare, CoinGecko",
+  LEGAL_PROCESSORS: "Privy, Google via Privy, Vercel, Supabase, Centaur, CoinGecko",
   LEGAL_TRANSFER_LOCATIONS: "United States, European Economic Area",
   LEGAL_EFFECTIVE_DATE: "2026-01-01",
   TERMS_GOVERNING_LAW: "England and Wales",
@@ -50,7 +50,7 @@ describe("legal publication", () => {
       process.env.OPERATOR_LEGAL_NAME = "Example Operator Ltd";
       process.env.OPERATOR_LEGAL_ADDRESS = "1 Example Street";
       process.env.PRIVACY_CONTACT_EMAIL = "[REDACTED_EMAIL]";
-      process.env.LEGAL_PROCESSORS = "Google OAuth";
+      process.env.LEGAL_PROCESSORS = "Privy, Google via Privy, Vercel, Supabase, Centaur, CoinGecko";
       process.env.LEGAL_TRANSFER_LOCATIONS = "United States";
       process.env.LEGAL_EFFECTIVE_DATE = "2026-01-01";
       process.env.TERMS_GOVERNING_LAW = "England and Wales";
@@ -82,7 +82,7 @@ describe("legal publication", () => {
       expect(privacyFacts?.legalName).toBe("Example Operator Ltd");
       expect(privacyFacts?.legalAddress).toContain("1 Example Street");
       expect(privacyFacts?.privacyContactEmail).toBeTruthy();
-      expect(privacyFacts?.processors).toContain("Google OAuth");
+      expect(privacyFacts?.processors).toContain("Privy, Google via Privy, Vercel, Supabase, Centaur, CoinGecko");
       expect(privacyFacts?.transferLocations).toContain("United States");
       expect(privacyFacts?.effectiveDate).toBe("2026-01-01");
       expect(terms).not.toBeInstanceOf(Response);

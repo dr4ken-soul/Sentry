@@ -5,7 +5,7 @@ const complete = {
   OPERATOR_LEGAL_NAME: "Example Operator Ltd",
   OPERATOR_LEGAL_ADDRESS: "1 Example Street",
   PRIVACY_CONTACT_EMAIL: "[REDACTED_EMAIL]",
-  LEGAL_PROCESSORS: "Google OAuth",
+  LEGAL_PROCESSORS: "Privy, Google via Privy, Vercel, Supabase, Centaur, CoinGecko",
   LEGAL_TRANSFER_LOCATIONS: "United States",
   LEGAL_EFFECTIVE_DATE: "2026-01-01",
   TERMS_GOVERNING_LAW: "England and Wales",
@@ -17,6 +17,7 @@ describe("root legal publication state", () => {
     try {
       process.env.OPERATOR_LEGAL_NAME = "Example Operator Ltd";
       delete process.env.LEGAL_PROCESSORS;
+      delete process.env.TERMS_GOVERNING_LAW;
       const data = rootLoader();
       expect(data.legalPublication.published).toBe(false);
       expect(data.legalPublication.privacy.published).toBe(false);

@@ -85,7 +85,7 @@ export default function Runs() {
     try {
       const r = await fetch("/api/runs");
       if (r.status === 401) {
-        setError("Sign in with Google to view saved runs. Anonymous assessments below stay in this browser session only.");
+        setError("Sign in to view saved runs. Anonymous assessments below stay in this browser session only.");
         return;
       }
       if (!r.ok) throw new Error("Could not load runs");

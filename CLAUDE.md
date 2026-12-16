@@ -17,8 +17,8 @@ If any project document conflicts with this file, pause and ask the user to reso
 ## Approved direction
 
 - Identity: Sentry / Decision Rail. Dials: DESIGN_VARIANCE 7, MOTION_INTENSITY 3, VISUAL_DENSITY 6.
-- Responsive browser app plus server-side HTTP evaluation endpoint; full key workflows on mobile; Gate Rail navigation with Check, Runs, Policies, Sources and Integrate. V1 accounts are individual-only, self-service for any Google-authenticated user with verified email; no teams/workspaces/roles.
-- Public landing and no-login sample demo. Anonymous results are session-only. Account onboarding is required to save runs/policies or connect an agent. Individual Google account access requires verified email; session target is a seven-day window refreshed while active, secure HTTP-only cookie and server-side invalidation on logout. Saved runs and policies persist until user deletes them; target is immediate active-store deletion of linked records and encrypted backups expiring within 30 days, subject to platform/legal verification.
+- Responsive browser app plus server-side HTTP evaluation endpoint; full key workflows on mobile; Gate Rail navigation with Check, Runs, Policies, Sources and Integrate. V1 accounts are individual-only, self-service through Privy Google or email authentication; no teams/workspaces/roles.
+- Public landing and no-login sample demo. Anonymous results are session-only. Account onboarding is required to save runs/policies or connect an agent. Privy authenticates Google or email accounts; Sentry issues a secure HttpOnly signed session cookie after server-side token verification. Saved runs and policies persist until user deletes them; target is immediate active-store deletion of linked records and encrypted backups expiring within 30 days, subject to platform/legal verification.
 - Working disclosure approved pending legal review: informational/advisory only, not investment advice, no guarantee, never places orders; calling agent/operator independently decides whether to act.
 - Run Check immediately evaluates; it never submits an order. Preserve submitted intent on retry. AI failure leaves the deterministic result and evidence intact.
 - Each policy sets maximum evidence age and behavior for missing/too-old evidence (`ALLOW`, `HOLD`, or `BLOCK`). New policies default to `HOLD`. Every result shows freshness and fallback applied; never silently change the configured behavior.
@@ -27,7 +27,7 @@ If any project document conflicts with this file, pause and ask the user to reso
 - Rules decide; optional AI may explain cited evidence but cannot determine or modify verdict/check outcomes.
 - Visuals: Clearance light, neutral sans + tabular mono, semantic outcome colors with text, compact rows and hairline structure. Motion is restrained and interruptible; respect reduced motion. Gate Trace runs once after a completed result and never delays it.
 - Landing hero image is the user-supplied, already-reframed asset [`assets/hero-image.jpg`](https://github.com/dr4ken-soul/Sentry/blob/main/assets/hero-image.jpg) in [the Sentry GitHub repository](https://github.com/dr4ken-soul/Sentry). Use it as-is; do not further crop/reframe/restyle/recolor. If unavailable, use a flat background. Use the supplied [symbol logo](https://github.com/dr4ken-soul/Sentry/blob/main/assets/sentry-logo.png) and [favicon](https://github.com/dr4ken-soul/Sentry/blob/main/assets/sentry-favicon.png) from [`assets/`](https://github.com/dr4ken-soul/Sentry/tree/main/assets). Show the symbol only, with no wordmark anywhere in the site. Keep the black logo transparent on the light `#F4F6F8` / `#FFFFFF` site surfaces; use the favicon as supplied and, if a tile is needed, use `#F4F6F8`.
-- Platform direction: React Router framework mode + Cloudflare Vite, Workers/D1, Better Auth and Google OAuth. The selected proposed-trade input is FIX Latest `NewOrderSingle` with FIX JSON Encoding v1 for crypto spot: Market/Limit; Buy/Sell; required ClOrdID, Symbol, Side, TransactTime, OrderQty, OrdType, Price only for Limit, and required TimeInForce Day/GTC/IOC/FOK; canonical BASE/QUOTE identifiers. See `APP_BLUEPRINT.md` §5.2 for validation details. It is assessment-only and never forwarded to an execution venue. Build the server-side Centaur adapter and both mode paths alongside the sample demo; gate only real API requests/live activation on confirmed partner access and applicable terms/permission. Optional Gemini is off unless separately approved.
+- Platform direction: React Router framework mode on Vercel Node serverless, Supabase Postgres, Privy Google/email authentication and Better Auth fallback; Workers/D1 remains a portable boundary. The selected proposed-trade input is FIX Latest `NewOrderSingle` with FIX JSON Encoding v1 for crypto spot: Market/Limit; Buy/Sell; required ClOrdID, Symbol, Side, TransactTime, OrderQty, OrdType, Price only for Limit, and required TimeInForce Day/GTC/IOC/FOK; canonical BASE/QUOTE identifiers. See `APP_BLUEPRINT.md` §5.2 for validation details. It is assessment-only and never forwarded to an execution venue. Build the server-side Centaur adapter and both mode paths alongside the sample demo; gate only real API requests/live activation on confirmed partner access and applicable terms/permission. Optional Gemini is off unless separately approved.
 
 ## Mandatory product and data guardrails
 
@@ -101,15 +101,15 @@ Confirmed 2026-12-15: the Centaur partner account and its data-display terms are
 
 - Each notice is gated independently. Privacy requires `OPERATOR_LEGAL_NAME`, `OPERATOR_LEGAL_ADDRESS`, `PRIVACY_CONTACT_EMAIL`, `LEGAL_PROCESSORS`, `LEGAL_TRANSFER_LOCATIONS` and `LEGAL_EFFECTIVE_DATE`. Terms requires `OPERATOR_LEGAL_NAME`, `OPERATOR_LEGAL_ADDRESS`, `PRIVACY_CONTACT_EMAIL`, `LEGAL_EFFECTIVE_DATE` and `TERMS_GOVERNING_LAW`.
 - The routes ARE registered, so a published footer link never 404s. Each loader returns a 404 plain-text response until its own facts are supplied, and the footer renders a link only once that notice is published.
-- The root loader ships the legal values to the client only once publication is allowed.
+- The root loader ships only per-notice publication states, never the raw legal values.
 - Never invent a legal fact. A missing fact is reported as not supplied.
 
-### Google OAuth publishing status
+### Privy authentication status
 
-- The consent screen must be **External** and **published to "In production"** (the **Publish app** button), not left in Testing.
-- While the app is in Testing, only users on the test-user allowlist can sign in, authorisations expire after seven days, and a 100-user cap applies.
-- Once published, any Google account can sign in. Sentry requests only the basic identity scopes `openid`, `email` and `profile`, so no sensitive or restricted scope verification is required. Publishing without brand verification is allowed; the consequence is that the app name and logo are not shown on the consent screen and users see an "unverified app" notice.
-- Do not add Google accounts to a test-user list for a production sign-up flow. If sign-in is blocked for a user, the cause is the publishing status, not the application code.
+- Production uses Privy with Google and email enabled. The app id and secret are server-only Vercel secrets, and the production origin is allowed in the Privy dashboard.
+- The browser calls `privy.login()` and observes asynchronous authentication in `PrivyBridge`; it does not treat the modal-open call as completion.
+- `POST /auth/privy` enforces same-origin, method, content-type and size constraints, verifies the access token server-side, and issues Sentry's HttpOnly signed session cookie.
+- Better Auth remains mounted as a fallback route boundary; direct Google OAuth is optional and not a production blocker.
 
 ### Durable persistence
 

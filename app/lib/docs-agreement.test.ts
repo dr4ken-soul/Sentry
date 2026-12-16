@@ -81,4 +81,24 @@ describe("documentation and code agree", () => {
     const source = await read("app/routes/api.health.ts");
     expect(source).toContain("await ensureDatabaseSchema()");
   });
+  it("documents the active Privy authentication and published legal notices", async () => {
+    const readme = await read("README.md");
+    expect(readme).toContain("Account authentication");
+    expect(readme).toContain("**Enabled through Privy**");
+    expect(readme).toContain("Privacy notice and terms");
+    expect(readme).toContain("**Published**");
+    for (const name of ["APP_BLUEPRINT.md", "BUILD_GUIDE.md", "CLAUDE.md", "FRONTEND_SPEC.md", "AUDIT.md", "SPEC_AUDIT.md"]) {
+      const text = await read(name);
+      expect(text).toMatch(/Privy/i);
+    }
+  });
+
+  it("keeps CoinGecko activation behind its explicit operator gates", async () => {
+    const readme = await read("README.md");
+    expect(readme).toContain("COINGECKO_API_KEY");
+    expect(readme).toContain("COINGECKO_TERMS_ACCEPTED");
+    expect(readme).toContain("COINGECKO_IMPORTER_ENABLED");
+    expect(readme).toContain("COINGECKO_APPROVED_EXCHANGES");
+  });
+
 });

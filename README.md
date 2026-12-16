@@ -25,9 +25,9 @@ The production server build uses React Router framework mode and the official `@
 |---|---|
 | Durable persistence (Supabase Postgres) | **Connected** — schema applied at boot; `database: true` in `/api/health` |
 | Centaur live evidence | **Enabled** — every documented scope reaches 200, including the partner-only `webhooks.manage` |
-| Google OAuth | **Awaiting credentials** — the code is complete; `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET` and a published consent screen are still required |
-| CoinGecko pair candidates | **Awaiting credentials** — needs `COINGECKO_API_KEY`, accepted terms and a paid plan |
-| Privacy notice and terms | **Unpublished** — they are published only once the operator's legal facts are supplied |
+| Account authentication | **Enabled through Privy** — Google and email sign-in are configured in production; direct Better Auth Google OAuth remains an optional fallback |
+| CoinGecko pair candidates | **Credential configured; importer gated** — `COINGECKO_API_KEY` is present, but activation additionally requires `COINGECKO_TERMS_ACCEPTED=true`, `COINGECKO_IMPORTER_ENABLED=true`, an approved paid plan, and `COINGECKO_APPROVED_EXCHANGES` |
+| Privacy notice and terms | **Published** — operator identity, contact, processors, transfer locations, effective date and governing law are configured; `/privacy` and `/terms` are live |
 | Optional AI explanation | **Off** — enabled only when `AI_PROVIDER`/`AI_API_KEY` are set; it never affects the deterministic verdict |
 
-The remaining items need operator-supplied credentials or approvals, not further implementation.
+The remaining items need operator-supplied credentials or approvals, not further implementation. Production authentication uses Privy for Google and email; the server verifies the Privy access token before issuing Sentry's signed session cookie.

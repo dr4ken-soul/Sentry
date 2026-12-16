@@ -31,7 +31,7 @@ export default function Integrate() {
 
   async function load() {
     const r = await fetch("/api/agents");
-    if (r.status === 401) { setMessage("Sign in with Google to manage agents."); return; }
+    if (r.status === 401) { setMessage("Sign in to manage agents."); return; }
     if (r.ok) { const d = await r.json(); setAgents(d.agents); }
   }
 

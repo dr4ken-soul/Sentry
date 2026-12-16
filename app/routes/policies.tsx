@@ -78,7 +78,7 @@ export function PoliciesView({ initialBuilderStep }: { initialBuilderStep?: numb
 
   async function load() {
     const r = await fetch("/api/policies");
-    if (r.status === 401) { setAuthenticated(false); setError("Sign in with Google to save policies."); return; }
+    if (r.status === 401) { setAuthenticated(false); setError("Sign in to save policies."); return; }
     if (r.ok) { const d = await r.json(); setPolicies(d.policies); setAuthenticated(true); setError(""); }
   }
   useEffect(() => { void load(); }, []);
@@ -144,7 +144,7 @@ export function PoliciesView({ initialBuilderStep }: { initialBuilderStep?: numb
       if (!r.ok) {
         if (r.status === 401) {
           retainIntendedSave();
-          setError("Sign in with Google to save this policy. Your draft is retained and the intended save will resume after sign-in.");
+          setError("Sign in to save this policy. Your draft is retained and the intended save will resume after sign-in.");
         } else {
           setError(d.error ?? "Could not save policy");
         }
@@ -230,7 +230,7 @@ export function PoliciesView({ initialBuilderStep }: { initialBuilderStep?: numb
         {!editingId && <div className="notice" role="status">Choose one rule, configure its value, then repeat for each additional rule. No rule starts enabled.</div>}
         {editingId && <div className="notice" role="status">Editing an existing policy. Saving creates a new version.</div>}
         {pendingSave && <div className="notice" role="status">
-          Sign in with Google to save this policy. Your draft is retained and the intended save will resume after sign-in.{" "}
+          Sign in to save this policy. Your draft is retained and the intended save will resume after sign-in.{" "}
           <GoogleSignIn callbackPath="/policies" label="Sign in and resume save" />
         </div>}
         {dirty && <div className="notice" role="status">Unsaved changes</div>}

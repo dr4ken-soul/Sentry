@@ -254,14 +254,14 @@ export default function Check() {
     try {
       if (!loaderData.authenticated) {
         sessionStorage.setItem(pendingSaveKey, JSON.stringify({ pendingRunId } satisfies PendingSave));
-        setSaveMessage("An account is required to save a run so Sentry can persist it securely to your owner-scoped history. Sign in with Google to continue.");
+        setSaveMessage("An account is required to save a run so Sentry can persist it securely to your owner-scoped history. Sign in to continue.");
         const response = await fetch("/auth/sign-in/social", {
           method: "POST",
           headers: { "content-type": "application/json" },
           body: JSON.stringify({ provider: "google", callbackURL: `${window.location.origin}/check` }),
         });
         const data = await response.json().catch(() => ({})) as { url?: string; message?: string };
-        if (!response.ok || !data.url) throw new Error(data.message ?? "Google sign-in is not available yet.");
+        if (!response.ok || !data.url) throw new Error(data.message ?? "Sign-in is not available yet.");
         window.location.assign(data.url);
         return;
       }
@@ -494,7 +494,7 @@ export default function Check() {
             <h2>Save run</h2>
             <button type="button" className="btn" disabled={saving} onClick={() => void saveRun()}>{saving ? "Saving" : "Save run"}</button>
             {saveMessage && <p role="status">{saveMessage}</p>}
-            {!loaderData.authenticated && <div className="notice">An account is required to save a run so Sentry can persist it securely to your owner-scoped history. <GoogleSignIn callbackPath="/check" label="Sign in with Google to save" /></div>}
+            {!loaderData.authenticated && <div className="notice">An account is required to save a run so Sentry can persist it securely to your owner-scoped history. <GoogleSignIn callbackPath="/check" label="Sign in to save" /></div>}
           </section>
         </>}
       </section>

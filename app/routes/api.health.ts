@@ -15,7 +15,8 @@ export async function loader(_: Route.LoaderArgs) {
     status: "ok",
     configured: {
       betterAuth: Boolean(process.env.BETTER_AUTH_SECRET),
-      google: Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET),
+      privy: Boolean(process.env.PRIVY_APP_ID && process.env.PRIVY_APP_SECRET),
+      googleDirect: Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET),
       centaur: Boolean(process.env.CENTAUR_API_KEY),
       coingecko: Boolean(process.env.COINGECKO_API_KEY),
       // The durable database is the one the app actually uses. `DB` is the

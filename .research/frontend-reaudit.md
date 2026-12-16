@@ -1,4 +1,6 @@
 # Sentry frontend independent re-audit
+> **Current-status note (2026-12-16):** This file is a dated research/audit record, not the live product-status source of truth. Production now uses Privy Google/email authentication, Supabase Postgres, published privacy/terms notices, and enabled live Centaur evidence. CoinGecko has a production API key, but its importer remains disabled until the operator separately records commercial-terms acceptance, enables the importer, and configures the approved exchange allowlist. See README.md, AUDIT.md, and SPEC_AUDIT.md for current status.
+
 
 **Date:** 2026-12-15  
 **Specification:** `FRONTEND_SPEC.md`  
@@ -249,7 +251,7 @@ Motion is **required, not forbidden**. The specification says: “Restrained, ev
 | 9 | **PARTIAL** | Onboarding/resume exists; Save recomputes instead of saving the displayed run (NG-11). |
 | 10 | **PARTIAL** | URL query state and scroll work; mobile detail is not a separate route (`runs.tsx:145-201`). |
 | 11 | **TRUE** | Evidence/provenance/freshness/explanation are persisted and rendered. |
-| 12 | **TRUE** | Draft retention, Google sign-in, and automatic resubmit exist (`policies.tsx:61-131`). |
+| 12 | **TRUE** | Draft retention, Privy Google/email sign-in, and automatic resubmit exist (`policies.tsx:61-131`). |
 | 13 | **TRUE** | Dirty marker and saved-value restore exist. |
 | 14 | **PARTIAL** | Contextual editing exists; the advertised 3-step guided builder does not (NG-12). |
 | 15 | **TRUE** | List/detail, sanitization, attribution, and link exist. |

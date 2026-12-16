@@ -1,4 +1,6 @@
 # Sentry specification conformance audit
+> **Current-status note (2026-12-16):** This file is a dated research/audit record, not the live product-status source of truth. Production now uses Privy Google/email authentication, Supabase Postgres, published privacy/terms notices, and enabled live Centaur evidence. CoinGecko has a production API key, but its importer remains disabled until the operator separately records commercial-terms acceptance, enables the importer, and configures the approved exchange allowlist. See README.md, AUDIT.md, and SPEC_AUDIT.md for current status.
+
 
 **Audit date:** 2026-12-16  
 **Repository:** `/root/Sentry`  
@@ -45,7 +47,7 @@ There are **74 findings**: **59 DOC-STALE** and **15 CODE-DEVIATION**. Three doc
 | FS-09 | MAJOR | DOC-STALE | `FRONTEND_SPEC.md:398` | Keep real Centaur requests disabled until partner confirmation. | Live Centaur is enabled after the confirmed access/licence/terms condition; sample and live remain isolated. |
 | FS-10 | MAJOR | DOC-STALE | `FRONTEND_SPEC.md:402` | Research record says there is no confirmed Sentry access/licence. | Timestamp this as historical research, then record that Sentry’s partner access and data-display terms were confirmed on 2026-12-15 and live evidence is enabled. |
 | FS-11 | MINOR | DOC-STALE | `FRONTEND_SPEC.md:404` | Cloudflare guide research is pending before build. | Mark it as historical research; current deployment/operations are Vercel + Supabase. |
-| AB-01 | MAJOR | DOC-STALE | `APP_BLUEPRINT.md:21` | Google OAuth is published to “In production” so any Google account can sign up. | Application code is complete, but OAuth remains blocked on `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, client/callback registration, and publishing the consent screen. |
+| AB-01 | MAJOR | DOC-STALE | `APP_BLUEPRINT.md:21` | Privy Google/email authentication is enabled in production. | Resolved: production now uses Privy Google/email authentication with server-side access-token verification; direct Better Auth Google OAuth remains optional. |
 | AB-02 | MAJOR | DOC-STALE | `APP_BLUEPRINT.md:32-44` | System-boundary diagram presents Cloudflare Worker routes and D1 as the production stack. | Diagram the deployed Vercel React Router Node serverless + Supabase Postgres stack; annotate Workers/D1 as a retained portable boundary. |
 | AB-03 | MAJOR | DOC-STALE | `APP_BLUEPRINT.md:72` | While access/display rights are unconfirmed, keep real API requests disabled. | Access/display rights are confirmed and live requests are enabled; the shared gate remains the activation rule. |
 | AB-04 | MAJOR | DOC-STALE | `APP_BLUEPRINT.md:74` | Until permission exists, report live access as unavailable. | Permission is confirmed; live is available when the shared credential/enablement/confirmation gate is satisfied. |
@@ -94,7 +96,7 @@ There are **74 findings**: **59 DOC-STALE** and **15 CODE-DEVIATION**. Three doc
 | CL-05 | MINOR | DOC-STALE | `CLAUDE.md:47` | Do not create Cloudflare accounts without approval. | Historical implementation safety wording; current deployment is Vercel. |
 | CL-06 | MINOR | DOC-STALE | `CLAUDE.md:53` | Use the approved Cloudflare platform. | Use Vercel React Router + Supabase Postgres for production, with the approved portable D1 boundary. |
 
-`README.md` has no remaining stale statement after the current working-tree update. Its references to D1 are explicitly portability statements, and its current-status table correctly leaves Google OAuth, CoinGecko, legal publication, and optional AI as outstanding.
+`README.md` has no remaining stale statement after the current working-tree update. Its references to D1 are explicitly portability statements, and its current-status table correctly leaves Privy Google/email authentication, CoinGecko, legal publication, and optional AI as outstanding.
 
 ## Required document replacements
 
@@ -103,7 +105,7 @@ There are **74 findings**: **59 DOC-STALE** and **15 CODE-DEVIATION**. Three doc
 Replace the pre-implementation/current-state assertions as follows:
 
 - **Line 8:** “The implementation, tests, migrations, and production deployment now exist in this repository; the production target is Vercel React Router with Supabase Postgres. Cloudflare Workers/D1 remain a portable compatibility boundary.”
-- **Gate 8 (line 23):** “React Router framework mode; shipped runtime Vercel React Router (Node serverless); durable storage Supabase Postgres; Cloudflare Workers/D1 boundaries retained for portability; Better Auth + Google OAuth (awaiting credentials and consent-screen publication); optional server-side AI; live Centaur enabled after confirmed access/licence/terms.”
+- **Gate 8 (line 23):** “React Router framework mode; shipped runtime Vercel React Router (Node serverless); durable storage Supabase Postgres; Cloudflare Workers/D1 boundaries retained for portability; Privy Google/email authentication enabled in production with Better Auth fallback; optional server-side AI; live Centaur enabled after confirmed access/licence/terms.”
 - **Lines 333-334:** describe Vercel React Router and Postgres-backed Better Auth as current; retain D1 only as a compatibility target.
 - **Line 368:** “Live evidence is gated on one shared server configuration check: `CENTAUR_API_KEY`, `CENTAUR_LIVE_ENABLED=true`, and `CENTAUR_ACCESS_TERMS_CONFIRMED=true`. The operator’s legal identity gates publication of the privacy notice and terms, not assessment. The maintained registry in `app/lib/approved-pair-registry.ts` is authoritative by default; `SENTRY_PAIR_REGISTRY_*` variables override its provenance/status.”
 - **Lines 394 and 398:** “Live Centaur is enabled as of 2026-12-15 because the partner access/licence/terms condition is confirmed. Keep sample/live paths isolated and enforce the shared runtime gate.”
@@ -112,7 +114,7 @@ Replace the pre-implementation/current-state assertions as follows:
 
 ### `APP_BLUEPRINT.md`
 
-- **Line 21:** replace the Google OAuth status with “Awaiting `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, callback registration, and publishing the consent screen.”
+- **Line 21:** record the Privy Google/email authentication status as enabled in production, with Better Auth/direct Google OAuth retained as an optional fallback.
 - **Lines 32-44:** redraw the production boundary as “Vercel React Router Node serverless → Supabase Postgres,” with external CoinGecko/Centaur/optional AI dependencies. Add a dotted/annotated “retained Workers/D1 portability boundary.”
 - **Lines 72-75, 368, 418, 444, 450:** state that access/licence/terms were confirmed on 2026-12-15 and live evidence is enabled; retain the shared three-variable gate.
 - **Lines 32-44, 320-340, 391, 413-420, 431, 438:** consistently identify Postgres as current and D1 as alternate portability. Do not rewrite the D1 boundary itself.
@@ -121,7 +123,7 @@ Replace the pre-implementation/current-state assertions as follows:
 
 ### `BUILD_GUIDE.md`
 
-- **Line 5:** “This guide records the approved implementation and verification order. The application now exists, is deployed on Vercel, and uses Supabase Postgres. Google OAuth, CoinGecko commercial activation, legal publication, and optional AI remain operator-gated.”
+- **Line 5:** “This guide records the approved implementation and verification order. The application now exists, is deployed on Vercel, and uses Supabase Postgres. Privy Google/email authentication, CoinGecko commercial activation, legal publication, and optional AI remain operator-gated.”
 - **Lines 12, 37-38, 108-120, 125, 230:** change Centaur from “pending/disabled” to “confirmed/enabled on 2026-12-15,” while preserving the shared gate and mode-isolation requirements.
 - **Lines 41, 45, 48, 56, 59, 65, 73-81, 98, 158-160, 223:** mark Cloudflare as historical/portable and replace production steps with Vercel + Supabase.
 - **Line 193:** already corrected to boot-time idempotent schema with the manual command optional; keep it.
@@ -129,7 +131,7 @@ Replace the pre-implementation/current-state assertions as follows:
 
 ### `CLAUDE.md`
 
-- **Line 30:** “Production platform: React Router framework mode on Vercel Node serverless, Supabase Postgres, Better Auth + Google OAuth. Workers/D1 remain a portable boundary. Live Centaur is enabled after confirmed access/licence/terms; optional AI is off unless separately approved.”
+- **Line 30:** “Production platform: React Router framework mode on Vercel Node serverless, Supabase Postgres, Better Auth + Privy Google/email authentication. Workers/D1 remain a portable boundary. Live Centaur is enabled after confirmed access/licence/terms; optional AI is off unless separately approved.”
 - **Lines 36-38:** replace “keep disabled/no confirmed access” with the confirmed current status and retain the mode/data guardrails.
 - **Lines 40 and 53:** use server-side Vercel secrets and Vercel/Supabase as the approved production platform; retain Worker/D1 compatibility language.
 - **Lines 80-85 and 112-117:** already reflect the correct shared live gate and Supabase/boot behavior; keep them.
@@ -163,7 +165,7 @@ No further replacement is required. Preserve its current status table and its ex
 1. **Live gate:** `FRONTEND_SPEC.md:368` says operator legal identity is part of the live gate; `APP_BLUEPRINT.md:212`, `CLAUDE.md:83-84`, `BUILD_GUIDE.md:197`, the code, and the operator’s stated requirement say it is not. **Losing side:** `FRONTEND_SPEC.md:368` (FS-05).
 2. **Pair registry source:** `FRONTEND_SPEC.md:368` requires the three `SENTRY_PAIR_REGISTRY_*` environment variables; `APP_BLUEPRINT.md:208` and `CLAUDE.md:87-91` say the maintained registry is authoritative and environment values override provenance/status. **Losing side:** `FRONTEND_SPEC.md:368` (FS-06). Independently, the code does not enforce the registry’s pair set (CD-01).
 3. **Production platform:** `APP_BLUEPRINT.md:21,32-44` and `CLAUDE.md:30` describe Cloudflare/Workers/D1 as current, while `APP_BLUEPRINT.md:21,301-318`, `CLAUDE.md:112-117`, and `README.md` identify Vercel + Supabase as current and D1 as portable. **Losing side:** the Cloudflare-as-current passages (AB-02, AB-12-14, CL-01).
-4. **Google OAuth status:** `APP_BLUEPRINT.md:21` says the consent screen is published, while `README.md` says OAuth still awaits credentials and publication. **Losing side:** `APP_BLUEPRINT.md:21` (AB-01).
+4. **Privy Google/email authentication status:** `APP_BLUEPRINT.md:21` says the consent screen is published, while `README.md` says OAuth still awaits credentials and publication. **Losing side:** `APP_BLUEPRINT.md:21` (AB-01).
 5. **Migrations:** `BUILD_GUIDE.md:193` previously required a manual pre-deploy command, while `FRONTEND_SPEC.md:371`, the code, and the current working-tree `BUILD_GUIDE.md:193` say boot applies the schema. The manual-command wording is already corrected and is not counted as a remaining finding.
 6. **Anonymous pending runs:** `FRONTEND_SPEC.md:361` says nothing anonymous is written to a cookie or server; `APP_BLUEPRINT.md:210` and `CLAUDE.md:96` require a server-owned anonymous pending run bound to a session cookie. This is a genuine specification contradiction. The later pending-run contract is the more specific save-run design, so `FRONTEND_SPEC.md:361` should be reworded to prohibit anonymous **history** rather than a short-lived pending save record; the implementation still needs CD-02’s durable/session-bound fix.
 

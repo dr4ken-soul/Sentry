@@ -56,7 +56,7 @@ export default function Privacy({ loaderData }: { loaderData: { facts: ReturnTyp
       <p>{facts.transferLocations}</p>
       <h2>Data boundary</h2>
       <p>Sample input is processed for an assessment and may remain in the current browser session, but is not saved to account history or sent to Centaur, Gemini, or another external AI provider in sample mode.</p>
-      <p>Account and integration features use Google OAuth and an account-specific agent credential. Source text is never retained as durable evidence.</p>
+      <p>Account and integration features use Privy authentication (Google or email) and an account-specific agent credential. Source text is never retained as durable evidence.</p>
     </section>
   </div>;
 }
