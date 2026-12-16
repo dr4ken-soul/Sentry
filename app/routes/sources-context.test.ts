@@ -40,13 +40,30 @@ describe("Sources pair-scoped evidence", () => {
     expect(result.scope).toEqual({ pair: "BTC/USD", asset: "BTC" });
   });
 
-  it("does not resolve an unscoped Centaur feed", async () => {
-    const fetchMock = vi.fn(async () => Response.json(envelope([])));
+  it("never resolves an unscoped Centaur feed", async () => {
+    const fetchMock = vi.fn(async (_url: string | URL | Request) => Response.json(envelope([])));
     vi.stubGlobal("fetch", fetchMock);
 
     const result = await loader({ request: new Request("https://sentry.test/sources"), params: {}, context: {} } as never);
 
-    expect(fetchMock).not.toHaveBeenCalled();
-    expect(result.scope).toEqual({ pair: null, asset: null });
+    // The ledger defaults to a pair from the maintained approved registry, so
+    // every read is scoped by asset. No read may go out unscoped.
+    expect(result.scope.pair).toBeTruthy();
+    expect(result.scope.asset).toBeTruthy();
+    for (const call of fetchMock.mock.calls) {
+      expect(String(call[0])).toContain("assetRefs=");
+    }
+  });
+
+  it("scopes the read to the requested pair", async () => {
+    const fetchMock = vi.fn(async (_url: string | URL | Request) => Response.json(envelope([])));
+    vi.stubGlobal("fetch", fetchMock);
+
+    const result = await loader({ request: new Request("https://sentry.test/sources?pair=ETH%2FUSD"), params: {}, context: {} } as never);
+
+    expect(result.scope).toEqual({ pair: "ETH/USD", asset: "ETH" });
+    for (const call of fetchMock.mock.calls) {
+      expect(String(call[0])).toContain("assetRefs=ETH");
+    }
   });
 });

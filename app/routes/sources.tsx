@@ -1,4 +1,5 @@
 import { resolveCentaurAccess } from "~/lib/centaur-access";
+import { APPROVED_PAIR_REGISTRY, resolveApprovedPairRegistry } from "~/lib/approved-pair-registry";
 import { useEffect, useState } from "react";
 import { useLoaderData, useSearchParams } from "react-router";
 import type { Route } from "./+types/sources";
@@ -39,27 +40,36 @@ export async function loader({ request }: Route.LoaderArgs) {
   const liveAccess = resolveCentaurAccess(process.env);
   const liveEnabled = liveAccess.allowed;
   const liveModeEnabled = process.env.CENTAUR_LIVE_ENABLED === "true";
+  const approvedRegistry = resolveApprovedPairRegistry();
+  const registryProvenance = approvedRegistry
+    ? { version: approvedRegistry.version, reviewedAt: approvedRegistry.reviewedAt, reviewStatus: "approved", source: approvedRegistry.source }
+    : { version: "unavailable", reviewedAt: undefined, reviewStatus: "unavailable", source: "unavailable" };
+  const registryPairs = [...APPROVED_PAIR_REGISTRY.pairs];
   const apiKey = process.env.CENTAUR_API_KEY ?? "";
   const owner = await ownerIdFromSession(request);
   const candidates: Candidate[] = owner ? await repository.listPairCandidates(owner) : [];
   const requestedSource = new URL(request.url).searchParams.get("source");
   const requestedPair = new URL(request.url).searchParams.get("pair");
-  const normalizedPair = requestedPair?.trim().toUpperCase() || null;
+  // The ledger is scoped to the pair that produced the evidence. With no
+  // explicit selection it defaults to the first pair in the maintained
+  // approved registry, so the page is useful without a query parameter.
+  const normalizedPair = requestedPair?.trim().toUpperCase() || APPROVED_PAIR_REGISTRY.pairs[0] || null;
   const asset = normalizedPair?.split("/")[0] || null;
   const scope = { pair: normalizedPair, asset };
 
-  if (!liveEnabled || !asset) {
+  if (!liveEnabled) {
     return {
       state: "unavailable" as LiveState,
-      label: `Live evidence is unavailable — ${liveAccess.missing.join(", ") || "live mode is not enabled"} missing`,
+      label: `Live evidence is unavailable — ${liveAccess.missing.join(", ")} missing`,
       observedAt: undefined,
       references: [] as SourceReference[],
       selectedContent: undefined,
       liveEnabled,
       liveModeEnabled,
       scope,
+      scopePairs: registryPairs,
       candidates,
-      registry: { version: process.env.SENTRY_PAIR_REGISTRY_VERSION ?? "unavailable", reviewedAt: process.env.SENTRY_PAIR_REGISTRY_REVIEWED_AT, reviewStatus: process.env.SENTRY_PAIR_REGISTRY_REVIEW_STATUS ?? "unavailable" },
+      registry: registryProvenance,
     };
   }
 
@@ -82,8 +92,9 @@ export async function loader({ request }: Route.LoaderArgs) {
       liveEnabled,
       liveModeEnabled,
       scope,
+      scopePairs: registryPairs,
       candidates,
-      registry: { version: process.env.SENTRY_PAIR_REGISTRY_VERSION ?? "unavailable", reviewedAt: process.env.SENTRY_PAIR_REGISTRY_REVIEWED_AT, reviewStatus: process.env.SENTRY_PAIR_REGISTRY_REVIEW_STATUS ?? "unavailable" },
+      registry: registryProvenance,
     };
   } catch {
     return {
@@ -95,8 +106,9 @@ export async function loader({ request }: Route.LoaderArgs) {
       liveEnabled,
       liveModeEnabled,
       scope,
+      scopePairs: registryPairs,
       candidates,
-      registry: { version: process.env.SENTRY_PAIR_REGISTRY_VERSION ?? "unavailable", reviewedAt: process.env.SENTRY_PAIR_REGISTRY_REVIEWED_AT, reviewStatus: process.env.SENTRY_PAIR_REGISTRY_REVIEW_STATUS ?? "unavailable" },
+      registry: registryProvenance,
     };
   }
 }
@@ -114,7 +126,7 @@ function useMobile(): boolean {
 }
 
 export default function Sources() {
-  const { state, label, observedAt, references, selectedContent, liveEnabled, liveModeEnabled, candidates, registry } = useLoaderData<typeof loader>();
+  const { state, label, observedAt, references, selectedContent, liveEnabled, liveModeEnabled, candidates, registry, scope, scopePairs } = useLoaderData<typeof loader>();
   const [searchParams, setSearchParams] = useSearchParams();
   const mobile = useMobile();
   const selectedId = searchParams.get("source");
@@ -124,6 +136,13 @@ export default function Sources() {
   function selectSource(id: string) {
     const next = new URLSearchParams(searchParams);
     next.set("source", id);
+    setSearchParams(next);
+  }
+
+  function selectScope(pair: string) {
+    const next = new URLSearchParams(searchParams);
+    next.set("pair", pair);
+    next.delete("source");
     setSearchParams(next);
   }
 
@@ -142,7 +161,16 @@ export default function Sources() {
       <li>Last observation: {observedAt ? <span className="mono">{observedAt}</span> : "—"}</li>
       <li>Live mode: {liveModeEnabled ? "enabled" : "disabled"}</li>
       <li>Live access: {liveEnabled ? "available" : "unavailable"}</li>
+      <li>Evidence scope: <span className="mono">{scope?.pair ?? "—"}</span></li>
     </ul>
+    {scopePairs?.length ? (
+      <div className="field">
+        <label htmlFor="source-scope">Evidence scope</label>
+        <select id="source-scope" value={scope?.pair ?? scopePairs[0]} onChange={event => selectScope(event.target.value)}>
+          {scopePairs.map(pair => <option key={pair} value={pair}>{pair}</option>)}
+        </select>
+      </div>
+    ) : null}
     <div className="row-list">
       {references.map((reference, index) => <div className="row-item" key={reference.sourceId ?? `${reference.sourceType}-${index}`}>
         <button type="button" className="btn secondary" onClick={() => reference.sourceId && selectSource(reference.sourceId)}>
@@ -185,6 +213,7 @@ export default function Sources() {
           <li>Pair-registry version: <span className="mono">{registry.version}</span></li>
           <li>Review status: <span className="mono">{registry.reviewStatus}</span></li>
           <li>Reviewed at: <span className="mono">{registry.reviewedAt ?? "—"}</span></li>
+          <li>Approved pairs: <span className="mono">{(scopePairs ?? []).join(", ") || "—"}</span></li>
         </ul>
       </section>
       <section className="panel">
