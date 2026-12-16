@@ -120,7 +120,7 @@ The specification **requires** restrained motion rather than forbidding it (§1 
 | Centaur live partner response | ENABLED | Full v2 contract implemented and locally tested; the production credential, confirmed permission/terms and `CENTAUR_LIVE_ENABLED=true` satisfy the shared gate |
 | Durable Vercel account persistence | ENABLED | Supabase Postgres is connected; `DATABASE_URL` (pooled) activates the Postgres repository and Postgres-backed Better Auth; `DATABASE_URL_UNPOOLED` is used for migrations |
 | Cloudflare D1 production deployment | BLOCKED | Requires `DB`, `D1_DATABASE_ID`, migration execution and Cloudflare account |
-| CoinGecko importer | IMPLEMENTED, needs key + terms flag | Full client, pagination, review queue and registry persistence implemented. Requires `COINGECKO_API_KEY`, `COINGECKO_IMPORTER_ENABLED=true`, `COINGECKO_TERMS_ACCEPTED=true`, and a paid plan with attribution for customer-facing use |
+| CoinGecko importer | IMPLEMENTED, Demo key verified; commercial activation gated | Production probe confirms the configured key works on the Demo API and not Pro. The importer remains disabled until `COINGECKO_IMPORTER_ENABLED=true` and `COINGECKO_TERMS_ACCEPTED=true`; `COINGECKO_PRO=false` and the bounded approved exchange list are configured |
 | Production privacy publication | ENABLED | Operator identity/contact, processors, transfer locations, effective date and governing law are configured in Vercel production; `/privacy` and `/terms` are published |
 | Backups expire within 30 days / legal retention verification | BLOCKED | Requires provider and legal verification |
 | WCAG 2.2 AA, browser/mobile matrix | NOT DONE | No approved external audit tooling/environment supplied in this pass |
