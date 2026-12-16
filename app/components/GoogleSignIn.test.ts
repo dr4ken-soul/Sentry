@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { readFile } from "node:fs/promises";
+import { openPrivyLogin } from "../lib/privy-auth-flow";
 
 describe("Google sign-in control", () => {
   it("starts social sign-in with the documented POST endpoint and provider in the body", async () => {
@@ -13,6 +14,17 @@ describe("Google sign-in control", () => {
   it("navigates to the authorize URL returned by the server", async () => {
     const source = await readFile("app/components/GoogleSignIn.tsx", "utf8");
     expect(source).toContain("window.location.assign(data.url)");
+  });
+
+  it("opens the asynchronous Privy modal without trying to exchange before login completes", async () => {
+    const source = await readFile("app/components/GoogleSignIn.tsx", "utf8");
+    expect(source).toContain("openPrivyLogin(privy)");
+    expect(source).not.toContain("privy.authenticate()");
+    expect(source).not.toContain("exchangePrivySession");
+  });
+
+  it("opens the modal only when Privy is available", () => {
+    expect(openPrivyLogin(undefined)).toBe(false);
   });
 
   it("is used instead of a GET link on the account surfaces", async () => {

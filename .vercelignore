@@ -1,0 +1,10 @@
+core
+core.*
+build
+.react-router
+tsconfig.tsbuildinfo
+.data
+.DS_Store
+*.tsbuildinfo
+research
+.research

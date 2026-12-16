@@ -29,6 +29,7 @@ export function loader() {
   const privacy = resolvePrivacyPublication(configuration);
   const terms = resolveTermsPublication(configuration);
   return {
+    privyAppId: process.env.PRIVY_APP_ID,
     legalPublication: {
       ...resolveLegalPublication(configuration),
       published: privacy.published && terms.published,

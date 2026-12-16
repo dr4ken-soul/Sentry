@@ -1,6 +1,7 @@
-import { Link, NavLink, Outlet, useLocation } from "react-router";
+import { Link, NavLink, Outlet, useLocation, useRouteLoaderData } from "react-router";
 import { useEffect, useRef } from "react";
 import { LegalLinks } from "./LegalLinks";
+import { PrivyRoot } from "./PrivyRoot";
 
 const links = [
   ["/check", "Check"],
@@ -21,6 +22,7 @@ export function focusTargetForNavigation(previousPath: string, nextLocation: str
 export function AppShell() {
   const location = useLocation();
   const previousPath = useRef(location.pathname);
+  const rootData = useRouteLoaderData<{ privyAppId?: string }>("root");
 
   useEffect(() => {
     const target = focusTargetForNavigation(previousPath.current, `${location.pathname}${location.search}`);
@@ -62,9 +64,11 @@ export function AppShell() {
         </div>
       </header>
       <main id="main">
-        <div className="route-content" key={location.pathname}>
-          <Outlet />
-        </div>
+        <PrivyRoot appId={rootData?.privyAppId}>
+          <div className="route-content" key={location.pathname}>
+            <Outlet />
+          </div>
+        </PrivyRoot>
       </main>
       <footer className="footer">
         <div className="footer-inner">
