@@ -1,0 +1,15 @@
+An AI trading advisory is not authorisation.
+
+Before your agent acts, you need to see what it saw, and what it missed.
+
+Start with the exact, inert trade intent.
+
+See the evidence behind it: correctly labelled, with its source and freshness.
+
+Then get a deterministic verdict: allow, hold, or block, before anything proceeds.
+
+Save evidence-backed decisions to your account, and connect an agent with a revocable credential.
+
+Sentry never places, routes or executes orders, and never holds funds or assets.
+
+Sentry. Review the trade before your agent does.
