@@ -76,4 +76,9 @@ describe("documentation and code agree", () => {
     expect(source).toContain("export function getBootstrapState()");
     expect(source).not.toContain("export let lastBootstrapState");
   });
+
+  it("drives the schema bootstrap from the health route so a split serverless function reports it", async () => {
+    const source = await read("app/routes/api.health.ts");
+    expect(source).toContain("await ensureDatabaseSchema()");
+  });
 });

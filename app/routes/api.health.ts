@@ -2,9 +2,12 @@ import type { Route } from "./+types/api.health";
 import { resolveDatabaseConfig } from "~/lib/database-url";
 import { resolveCentaurAccess } from "~/lib/centaur-access";
 import { resolveApprovedPairRegistry } from "~/lib/approved-pair-registry";
-import { getBootstrapState } from "~/lib/schema-bootstrap.server";
+import { ensureDatabaseSchema, getBootstrapState } from "~/lib/schema-bootstrap.server";
 
 export async function loader(_: Route.LoaderArgs) {
+  // Vercel may serve this route from its own serverless function, so the
+  // bootstrap is driven here as well. It is memoised and idempotent.
+  await ensureDatabaseSchema();
   const config = resolveDatabaseConfig(process.env);
   const liveAccess = resolveCentaurAccess(process.env);
   const registry = resolveApprovedPairRegistry();
