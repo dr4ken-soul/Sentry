@@ -17,8 +17,17 @@ export type BootstrapState = "ok" | "skipped" | "failed";
 
 let bootstrap: Promise<BootstrapState> | undefined;
 
-/** The bootstrap outcome is surfaced through the health endpoint. */
-export let lastBootstrapState: BootstrapState = "skipped";
+/**
+ * The bootstrap outcome, surfaced through the health endpoint.
+ *
+ * A getter is used rather than an exported mutable binding because a
+ * bundler may snapshot the binding instead of tracking the assignment.
+ */
+let bootstrapState: BootstrapState = "skipped";
+
+export function getBootstrapState(): BootstrapState {
+  return bootstrapState;
+}
 
 /**
  * A tiny structured logger.
@@ -71,7 +80,7 @@ async function applySchema(): Promise<BootstrapState> {
 export function ensureDatabaseSchema(): Promise<BootstrapState> {
   if (!bootstrap) {
     bootstrap = applySchema().then(state => {
-      lastBootstrapState = state;
+      bootstrapState = state;
       return state;
     });
   }

@@ -2,7 +2,7 @@ import type { Route } from "./+types/api.health";
 import { resolveDatabaseConfig } from "~/lib/database-url";
 import { resolveCentaurAccess } from "~/lib/centaur-access";
 import { resolveApprovedPairRegistry } from "~/lib/approved-pair-registry";
-import { lastBootstrapState } from "~/lib/schema-bootstrap.server";
+import { getBootstrapState } from "~/lib/schema-bootstrap.server";
 
 export async function loader(_: Route.LoaderArgs) {
   const config = resolveDatabaseConfig(process.env);
@@ -19,7 +19,7 @@ export async function loader(_: Route.LoaderArgs) {
       // Cloudflare D1 binding and is not set on Vercel.
       database: config.mode === "postgres" || Boolean(process.env.DB),
       databaseProvider: config.provider,
-      databaseSchema: lastBootstrapState,
+      databaseSchema: getBootstrapState(),
     },
     live: {
       enabled: process.env.CENTAUR_LIVE_ENABLED === "true",

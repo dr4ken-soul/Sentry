@@ -70,4 +70,10 @@ describe("documentation and code agree", () => {
       expect(text).toContain("Confirmed 2026-12-15");
     }
   });
+
+  it("reports the schema bootstrap state through a getter, not a snapshotted binding", async () => {
+    const source = await read("app/lib/schema-bootstrap.server.ts");
+    expect(source).toContain("export function getBootstrapState()");
+    expect(source).not.toContain("export let lastBootstrapState");
+  });
 });
