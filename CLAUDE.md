@@ -80,13 +80,13 @@ These were researched against the vendors' own documentation and are implemented
 ### Live evidence access gate
 
 - One shared gate lives in `app/lib/centaur-access.ts` and is used by the landing live branch, `POST /api/checks/live` and the Sources evidence ledger. Never add a second, surface-specific gate.
-- Live access requires `CENTAUR_API_KEY`, `CENTAUR_LIVE_ENABLED=true`, `CENTAUR_ACCESS_TERMS_CONFIRMED=true`, `OPERATOR_LEGAL_NAME`, `PRIVACY_CONTACT_EMAIL` and `OPERATOR_LEGAL_ADDRESS`.
+- Live access requires `CENTAUR_API_KEY`, `CENTAUR_LIVE_ENABLED=true` and `CENTAUR_ACCESS_TERMS_CONFIRMED=true`. The operator's legal identity is deliberately NOT part of this gate: it is required to PUBLISH the privacy notice and the terms, not to run an assessment. The specification asks only for the account/licence/terms confirmation before live evidence is used.
 - `CENTAUR_ACCESS_TERMS_CONFIRMED=true` is the operator asserting that the Centaur partner access, licence and terms permit this use. The application must never set it on the operator's behalf and must never invent an access, licence or terms fact.
 - When a gate is missing, report the truthful unavailable/fallback state and name the missing gates. Never substitute sample evidence into a live path and never fabricate a live verdict.
 
 ### Approved pair registry rule
 
-- A live assessment requires the maintained Sentry-approved pair registry: `SENTRY_PAIR_REGISTRY_VERSION`, `SENTRY_PAIR_REGISTRY_REVIEWED_AT` (a valid date) and `SENTRY_PAIR_REGISTRY_REVIEW_STATUS=approved`.
+- A live assessment requires the maintained Sentry-approved pair registry. The curated list lives in `app/lib/approved-pair-registry.ts` (`APPROVED_PAIR_REGISTRY`: the pairs, the version and the review timestamp). `SENTRY_PAIR_REGISTRY_VERSION`, `SENTRY_PAIR_REGISTRY_REVIEWED_AT` and `SENTRY_PAIR_REGISTRY_REVIEW_STATUS` override the provenance metadata; a status other than `approved` makes the registry unavailable and live evaluation fails closed.
 - `evaluate()` requires an explicit pair-registry context. Only the sample endpoint may pass sample context. Live, account and agent evaluation fail closed with 503 when the approved registry is unavailable or unapproved.
 - Never let a live result report the sample pair-registry fixture.
 

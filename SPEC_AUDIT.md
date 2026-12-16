@@ -55,6 +55,8 @@ Status: **PARTIAL** — implementation fixes pass local gates and the public pro
 | Durable Postgres schema is complete | PASS | `app/lib/postgres-schema-completeness.test.ts`; every table the repository writes to is created, including `pair_candidate_imports`, which was missing from the Postgres migration |
 | The schema is applied by the deployed app itself | PASS | `app/lib/schema-bootstrap.server.ts`; the boot applies the idempotent migrations once per cold start using the session-mode URL, because the Vercel CLI deliberately refuses to read secret values |
 | The health endpoint reports the real database state | PASS | `app/routes/api.health.ts`; it reports the durable database actually in use, its provider and the schema bootstrap state, instead of the unused D1 `DB` variable |
+| The live gate and the legal-notice gate are separate | PASS | `app/lib/live-access-gate.test.ts`; live evidence needs only the credential, enablement and access/licence/terms confirmation, while the operator legal identity gates only the publication of the notices |
+| The approved pair registry is a real maintained artifact | PASS | `app/lib/approved-pair-registry.ts` holds the curated pairs, version and review timestamp; the environment may override the provenance, and an unapproved status makes live evaluation fail closed |
 | Required motion system present | PASS | `app/styles/app.css.test.ts`; 120ms shared transition, 160ms base transition and a 120ms route-opacity transition with focus moved to the new route heading, all disabled under `prefers-reduced-motion` |
 
 ## FRONTEND_SPEC gap closure (verified 2026-12-15)

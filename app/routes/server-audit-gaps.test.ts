@@ -106,9 +106,9 @@ describe("server audit gaps: truthful registry and freshness", () => {
     process.env.CENTAUR_API_KEY = "test-centaur-key";
     process.env.CENTAUR_LIVE_ENABLED = "true";
     process.env.CENTAUR_ACCESS_TERMS_CONFIRMED = "true";
-    process.env.OPERATOR_LEGAL_NAME = "Sentry Operator";
-    process.env.PRIVACY_CONTACT_EMAIL = "privacy@example.test";
-    process.env.OPERATOR_LEGAL_ADDRESS = "1 Test Street";
+    // The maintained registry is explicitly unapproved, so no live assessment
+    // may run and the sample fixture must not be substituted.
+    process.env.SENTRY_PAIR_REGISTRY_REVIEW_STATUS = "rejected";
     const fetchSpy = vi.fn(async () => new Response("{}", { status: 500 }));
     vi.stubGlobal("fetch", fetchSpy);
 
@@ -119,6 +119,46 @@ describe("server audit gaps: truthful registry and freshness", () => {
     expect(fetchSpy).not.toHaveBeenCalled();
     const body = await response.json() as { pairRegistry?: { source?: string } };
     expect(body.pairRegistry?.source).not.toBe("sample fixture");
+    delete process.env.SENTRY_PAIR_REGISTRY_REVIEW_STATUS;
+  });
+
+  it("runs a live assessment without needing the operator legal identity", async () => {
+    process.env.CENTAUR_API_KEY = "test-centaur-key";
+    process.env.CENTAUR_LIVE_ENABLED = "true";
+    process.env.CENTAUR_ACCESS_TERMS_CONFIRMED = "true";
+    delete process.env.OPERATOR_LEGAL_NAME;
+    delete process.env.OPERATOR_LEGAL_ADDRESS;
+    const fetchSpy = vi.fn(async (url: string | URL | Request) => {
+      const u = String(url);
+      if (u.includes("/messages")) {
+        return Response.json({
+          success: true,
+          data: {
+            results: [{ id: "msg-1", source: { platform: "X", identity: { displayName: "Trader A" }, preview: { writtenAt: "2026-01-01T00:00:00.000Z", url: "https://x.test/a/1" } } }],
+            meta: { hasMore: false, nextCursor: null },
+          },
+        });
+      }
+      if (u.includes("/positions") || u.includes("/feed")) {
+        return Response.json({ success: true, data: { results: [], meta: { hasMore: false, nextCursor: null } } });
+      }
+      return Response.json({
+        success: true,
+        data: {
+          results: [{ id: "evt-1", messageId: "msg-1", timeOfEvent: "2026-01-01T00:00:00.000Z" }],
+          meta: { hasMore: false, nextCursor: null },
+        },
+      });
+    });
+    vi.stubGlobal("fetch", fetchSpy);
+
+    const { action } = await import("./api.checks.live");
+    const response = await action({ request: jsonRequest("/api/checks/live", { intent, policyId: samplePolicy.id }), params: {}, context: {} } as never);
+
+    expect(response.status).toBe(200);
+    const body = await response.json() as { pairRegistry?: { source?: string } };
+    expect(body.pairRegistry?.source).toBe("Sentry approved registry");
+    expect(fetchSpy).toHaveBeenCalled();
   });
 });
 

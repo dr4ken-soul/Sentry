@@ -26,14 +26,8 @@ export interface PairRegistryEnvironment {
 }
 
 /** Resolves maintained Sentry registry metadata without inventing facts. */
-export function resolveApprovedPairRegistry(env: PairRegistryEnvironment = process.env as PairRegistryEnvironment): EvaluationContext | undefined {
-  const version = env.SENTRY_PAIR_REGISTRY_VERSION?.trim();
-  const reviewedAt = env.SENTRY_PAIR_REGISTRY_REVIEWED_AT?.trim();
-  const reviewStatus = env.SENTRY_PAIR_REGISTRY_REVIEW_STATUS?.trim().toLowerCase();
-  if (!version || !reviewedAt || reviewStatus !== "approved") return undefined;
-  if (!Number.isFinite(Date.parse(reviewedAt))) return undefined;
-  return { version, source: "Sentry approved registry", reviewedAt };
-}
+/** The registry provenance now lives in the maintained registry module. */
+export { resolveApprovedPairRegistry } from "./approved-pair-registry";
 
 export function evaluate(
   intent: TradeIntent,

@@ -49,14 +49,22 @@ export function resolveLegalPublication(env: LiveAccessEnvironment): LegalPublic
   return { published: missing.length === 0, missing };
 }
 
+/**
+ * The live-evidence gate.
+ *
+ * The specification requires live evidence only after the Centaur account,
+ * licence and terms are confirmed, so those three facts are all it asks for.
+ *
+ * The operator's legal identity is deliberately NOT required here: it gates
+ * the publication of the privacy notice and the terms (see
+ * `resolveLegalPublication`), not the running of an assessment. Conflating
+ * the two would block a live assessment for a fact that is only needed to
+ * publish a notice.
+ */
 export function resolveCentaurAccess(env: LiveAccessEnvironment): LiveAccessResult {
   const missing: string[] = [];
   if (!env.CENTAUR_API_KEY) missing.push("API credentials");
   if (env.CENTAUR_LIVE_ENABLED !== "true") missing.push("live enablement");
   if (env.CENTAUR_ACCESS_TERMS_CONFIRMED !== "true") missing.push("access and terms confirmation");
-
-  const legal = resolveLegalPublication(env);
-  for (const fact of legal.missing) missing.push(fact);
-
   return { allowed: missing.length === 0, missing };
 }
