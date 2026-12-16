@@ -132,6 +132,10 @@ export default function Sources() {
   const selectedId = searchParams.get("source");
   const selected = references.find(reference => reference.sourceId === selectedId);
   const originatingRun = searchParams.get("run");
+  // The originating run is either an anonymous session run selected in the
+  // Runs list, or a durable saved run opened on its own detail route. The
+  // kind is carried alongside the id so the link resolves in both cases.
+  const originatingRunKind = searchParams.get("runKind") === "saved" ? "saved" : "session";
 
   function selectSource(id: string) {
     const next = new URLSearchParams(searchParams);
@@ -192,7 +196,9 @@ export default function Sources() {
       <p>Source time: <span className="mono">{selected.sourceAt ?? "—"}</span></p>
       {selectedContent ? <p>{selectedContent}</p> : <p role="status">Source content is unavailable, removed, or not permitted. The attribution and original link remain visible.</p>}
       {selected.url && <p><a href={selected.url} rel="noreferrer" target="_blank">Original source</a></p>}
-      {originatingRun && <p><a href={`/runs?run=${encodeURIComponent(originatingRun)}`}>Back to originating run</a></p>}
+      {originatingRun && <p><a href={originatingRunKind === "saved"
+        ? `/runs/${encodeURIComponent(originatingRun)}`
+        : `/runs?run=${encodeURIComponent(originatingRun)}`}>Back to originating run</a></p>}
     </> : <p>Select a permitted source reference to inspect its sanitized content and provenance.</p>}
   </section>;
 

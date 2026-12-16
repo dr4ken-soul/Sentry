@@ -42,6 +42,15 @@ type ResultProvenance = {
   policyId: string;
   policyVersion: number;
   pendingRunId?: string;
+  /**
+   * The id Runs can actually resolve for this assessment.
+   *
+   * The pending run id is the SERVER-owned handle used to save the run. The
+   * Runs page selects by the anonymous session-run id or, once saved, by the
+   * durable saved-run id, so the originating-run link carries this one.
+   */
+  originatingRunId?: string;
+  originatingRunKind?: "session" | "saved";
 };
 type ReviewedAssessment = {
   result: AssessmentResponse;
@@ -134,7 +143,7 @@ export async function saveReviewedRun(fetcher: Fetcher, pendingRunId?: string) {
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ runId: pendingRunId }),
   });
-  const data = await response.json().catch(() => ({})) as { error?: string; reason?: string };
+  const data = await response.json().catch(() => ({})) as { error?: string; reason?: string; runId?: string; id?: string };
   if (!response.ok) throw new Error(data.reason ?? data.error ?? "Could not save run");
   return data;
 }
@@ -194,6 +203,18 @@ export default function Check() {
   const policies: PolicyOption[] = [{ id: samplePolicyId, name: "Public sample demo policy", version: 1 }, ...loaderData.policies];
   const selectedPolicy = policies.find(policy => policy.id === policyId);
 
+  /**
+   * The run id the originating-run link resolves against, and the Gate Trace
+   * key. Both change for every completed assessment so the trace re-illuminates
+   * and the Sources link points at a run Runs can actually open.
+   */
+  const originatingRunId = assessment?.provenance.originatingRunId
+    ?? assessment?.provenance.pendingRunId
+    ?? assessment?.result.runId
+    ?? "";
+  const originatingRunKind = assessment?.provenance.originatingRunKind ?? "session";
+  const gateTraceKey = originatingRunId || "no-run";
+
   useEffect(() => { setReducedMotion(window.matchMedia("(prefers-reduced-motion: reduce)").matches); }, []);
   useEffect(() => {
     try {
@@ -244,8 +265,15 @@ export default function Check() {
         window.location.assign(data.url);
         return;
       }
-      await saveReviewedRun(fetch, pendingRunId);
+      const saved = await saveReviewedRun(fetch, pendingRunId);
       sessionStorage.removeItem(pendingSaveKey);
+      const savedRunId = saved.runId ?? saved.id;
+      if (savedRunId) {
+        setAssessment(current => current ? {
+          ...current,
+          provenance: { ...current.provenance, originatingRunId: savedRunId, originatingRunKind: "saved" },
+        } : current);
+      }
       setSaveMessage("Run saved to your account.");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not save run. Check the connection and try again.");
@@ -307,6 +335,9 @@ export default function Check() {
         setAnnouncement("Check failed.");
         return;
       }
+      // The anonymous session-run id is created before the result is stored so
+      // the originating-run link resolves against the Runs page.
+      const sessionRunId = `${requestedMode}-${Date.now()}-${id}`;
       const reviewed: ReviewedAssessment = {
         result: { ...data, mode: requestedMode, policyId: requestedPolicyId },
         provenance: {
@@ -314,6 +345,8 @@ export default function Check() {
           policyId: requestedPolicyId,
           policyVersion: data.policyVersion ?? requestedPolicyVersion,
           pendingRunId: data.pendingRunId,
+          originatingRunId: sessionRunId,
+          originatingRunKind: "session",
         },
       };
       setAssessment(reviewed);
@@ -323,7 +356,7 @@ export default function Check() {
       });
       setAnnouncement(`Result ready: ${data.verdict}.`);
       appendSessionRun({
-        id: `${requestedMode}-${Date.now()}-${id}`,
+        id: sessionRunId,
         createdAt: new Date().toISOString(),
         verdict: data.verdict,
         symbol: intent.Symbol,
@@ -428,7 +461,7 @@ export default function Check() {
           <p className="tag">{assessment.provenance.mode === "sample" ? "SAMPLE DATA" : "LIVE CENTAUR"} · {assessment.provenance.policyId} · v{assessment.provenance.policyVersion}</p>
           {result.sourceStatus && <p className="mono">Source status: {result.sourceStatus}</p>}
           <Verdict result={result} />
-          <section className="panel">
+          <section className="panel" key={gateTraceKey}>
             <h2>Gate Trace</h2>
             <ol className="gate-trace" data-motion="one-pass" data-reduced-motion={reducedMotion ? "static" : "animated"}>
               <li>Intent</li><li>Evidence</li><li>Policy</li><li>Verdict</li>
@@ -443,7 +476,7 @@ export default function Check() {
             {result.evidence.length ? result.evidence.map((evidence, index) => <div key={`${evidence.sourceId ?? "source"}-${index}`}>
               <p><strong>{evidence.attribution ?? evidence.sourceType}</strong>{evidence.sourceId && <span className="mono"> · {evidence.sourceId}</span>}</p>
               {evidence.url && <p><a href={evidence.url} target="_blank" rel="noreferrer">Original source</a></p>}
-              {evidence.sourceId && <p><a href={`/sources?source=${encodeURIComponent(evidence.sourceId)}&run=${encodeURIComponent(assessment.provenance.pendingRunId ?? result.runId)}`}>Open evidence ledger</a></p>}
+              {evidence.sourceId && <p><a href={`/sources?source=${encodeURIComponent(evidence.sourceId)}&run=${encodeURIComponent(originatingRunId)}&runKind=${encodeURIComponent(originatingRunKind)}`}>Open evidence ledger</a></p>}
               {evidence.sourceAt && <p className="mono">Source time: {evidence.sourceAt}</p>}
             </div>) : <p>No permitted evidence was returned.</p>}
           </section>
