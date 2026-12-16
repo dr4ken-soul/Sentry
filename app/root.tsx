@@ -2,6 +2,7 @@ import { Links, Meta, Outlet, Scripts, ScrollRestoration } from "react-router";
 import type { Route } from "./+types/root";
 import stylesheet from "./styles/app.css?url";
 import { resolveLegalPublication, resolvePrivacyPublication, resolveTermsPublication, type LegalConfiguration } from "./components/LegalLinks";
+import { privyConfigured } from "./lib/privy.server";
 
 export const links: Route.LinksFunction = () => [
   { rel: "stylesheet", href: stylesheet },
@@ -29,7 +30,7 @@ export function loader() {
   const privacy = resolvePrivacyPublication(configuration);
   const terms = resolveTermsPublication(configuration);
   return {
-    privyAppId: process.env.PRIVY_APP_ID,
+    privyAppId: privyConfigured() ? process.env.PRIVY_APP_ID : undefined,
     legalPublication: {
       ...resolveLegalPublication(configuration),
       published: privacy.published && terms.published,

@@ -44,7 +44,6 @@ export interface PrivyIdentity {
 /** The minimal verifier surface, so tests can supply a deterministic double. */
 export interface PrivyVerifier {
   verifyAccessToken(input: { access_token: string }): Promise<{ user_id?: string; userId?: string; sub?: string; session_id?: string }>;
-  getUser?(input: { id: string }): Promise<{ id: string; linked_accounts?: Array<{ type: string; address?: string }> } | null>;
 }
 
 type JwtPayload = { sub?: string; sid?: string; exp?: number; iat?: number };
@@ -74,14 +73,9 @@ export async function verifyPrivyAccessToken(verifier: PrivyVerifier, token: str
   if (payload?.exp && payload.exp * 1000 <= now) return null;
   try {
     const claims = await verifier.verifyAccessToken({ access_token: token });
-    const userId = claims.user_id ?? claims.userId ?? claims.sub ?? payload?.sub;
+    const userId = claims.user_id ?? claims.userId ?? claims.sub;
     if (!userId) return null;
-    let email: string | undefined;
-    if (verifier.getUser) {
-      const user = await verifier.getUser({ id: userId }).catch(() => null);
-      email = user?.linked_accounts?.find((account) => account.type === "email")?.address;
-    }
-    return { userId, email };
+    return { userId };
   } catch {
     return null;
   }
@@ -130,7 +124,13 @@ export function cookieValue(request: Request, name: string): string | undefined 
   if (!header) return undefined;
   for (const part of header.split(";")) {
     const [key, ...rest] = part.trim().split("=");
-    if (key === name) return decodeURIComponent(rest.join("="));
+    if (key === name) {
+      try {
+        return decodeURIComponent(rest.join("="));
+      } catch {
+        return undefined;
+      }
+    }
   }
   return undefined;
 }

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   PRIVY_SESSION_COOKIE,
+  cookieValue,
   createPrivySessionValue,
   readPrivySessionValue,
   verifyPrivyAccessToken,
@@ -17,7 +18,15 @@ describe("Privy session verification", () => {
     const identity = await verifyPrivyAccessToken({
       async verifyAccessToken() { return { user_id: "privy-user-1" }; },
     }, token);
-    expect(identity).toEqual({ userId: "privy-user-1", email: undefined });
+    expect(identity).toEqual({ userId: "privy-user-1" });
+  });
+
+  it("never trusts a decoded user id when the verified claims omit it", async () => {
+    const token = jwt({ sub: "unverified-user", exp: Math.floor(Date.now() / 1000) + 60 });
+    const identity = await verifyPrivyAccessToken({
+      async verifyAccessToken() { return {}; },
+    }, token);
+    expect(identity).toBeNull();
   });
 
   it("rejects a token when verification fails", async () => {
@@ -49,5 +58,10 @@ describe("Privy signed session cookie", () => {
 
   it("uses a dedicated HttpOnly cookie name", () => {
     expect(PRIVY_SESSION_COOKIE).toBe("sentry_privy_session");
+  });
+
+  it("treats malformed percent-encoded cookies as absent", () => {
+    const request = new Request("https://sentry.test", { headers: { cookie: `${PRIVY_SESSION_COOKIE}=%` } });
+    expect(cookieValue(request, PRIVY_SESSION_COOKIE)).toBeUndefined();
   });
 });

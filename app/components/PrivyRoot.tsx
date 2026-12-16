@@ -2,6 +2,8 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { PrivyProvider, usePrivy } from "@privy-io/react-auth";
 import { exchangePrivySession, privyAccessToken } from "~/lib/privy-client";
 
+const EXCHANGED_PRIVY_SESSION_KEY = "sentry.privy.exchangedSession";
+
 /**
  * Mounts Privy on the client only.
  *
@@ -30,9 +32,9 @@ export function PrivyRoot({ appId, children }: { appId?: string; children: React
 
 /**
  * Publishes the live Privy instance on `window` (so non-hook modules can open
- * the modal) and completes the sign-in: once Privy reports an authenticated
- * user, the access token is exchanged for Sentry's signed session cookie and
- * the page reloads as signed in.
+ * the modal) and exchanges the access token once when Privy becomes
+ * authenticated. The one-time marker prevents an authenticated Privy session
+ * from causing an exchange/reload loop after navigation.
  */
 function PrivyBridge({ children }: { children: ReactNode }) {
   const privy = usePrivy();
@@ -47,14 +49,21 @@ function PrivyBridge({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!privy.ready || !privy.authenticated || exchanging.current) return;
+    const userId = privy.user?.id;
+    if (!userId) return;
+    if (sessionStorage.getItem(EXCHANGED_PRIVY_SESSION_KEY) === userId) return;
     exchanging.current = true;
     void (async () => {
       const token = await privyAccessToken();
       const ok = token ? await exchangePrivySession(token) : false;
-      if (ok) window.location.reload();
-      else exchanging.current = false;
+      if (ok) {
+        sessionStorage.setItem(EXCHANGED_PRIVY_SESSION_KEY, userId);
+        window.location.reload();
+      } else {
+        exchanging.current = false;
+      }
     })();
-  }, [privy.ready, privy.authenticated]);
+  }, [privy.ready, privy.authenticated, privy.user?.id]);
 
   return <>{children}</>;
 }
