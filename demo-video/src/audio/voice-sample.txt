@@ -1,0 +1,7 @@
+An AI trading advisory is not authorisation.
+
+Before your agent acts, you need to see what it saw, and what it missed.
+
+Then get a deterministic verdict: allow, hold, or block, before anything proceeds.
+
+Sentry never places, routes or executes orders, and never holds funds or assets.
