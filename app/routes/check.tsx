@@ -8,6 +8,7 @@ import type { EvaluationResult, TradeIntent } from "~/lib/types";
 import { appendSessionRun } from "~/lib/session-runs";
 import { repository } from "~/lib/persistence";
 import { ownerIdFromSession } from "~/lib/session.server";
+import { livePolicy, samplePolicy } from "~/lib/policy";
 
 const initial: TradeIntent = {
   schema: "FIX.Latest:NewOrderSingle@JSONv1",
@@ -23,7 +24,8 @@ const initial: TradeIntent = {
 };
 const storageKey = "sentry:anonymous-check";
 const pendingSaveKey = "sentry:pending-save";
-const samplePolicyId = "sample-demo-v1";
+const samplePolicyId = samplePolicy.id;
+const livePolicyId = livePolicy.id;
 
 type PolicyOption = { id: string; name: string; version: number };
 type AssessmentMode = "sample" | "live";
@@ -64,6 +66,13 @@ export type StoredCheck = {
 type PendingSave = { pendingRunId: string };
 
 type Fetcher = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
+
+export function policyOptionsForMode(mode: AssessmentMode, accountPolicies: PolicyOption[]): PolicyOption[] {
+  const builtIn: PolicyOption = mode === "sample"
+    ? { id: samplePolicy.id, name: samplePolicy.name, version: samplePolicy.version }
+    : { id: livePolicy.id, name: livePolicy.name, version: livePolicy.version };
+  return [builtIn, ...accountPolicies.filter(policy => policy.id !== builtIn.id)];
+}
 
 export function assessmentMatchesContext(
   assessment: ReviewedAssessment | null,
@@ -200,7 +209,7 @@ export default function Check() {
   const requestId = useRef(0);
   const [reducedMotion, setReducedMotion] = useState(false);
   const liveAvailable = loaderData.liveAvailable;
-  const policies: PolicyOption[] = [{ id: samplePolicyId, name: "Public sample demo policy", version: 1 }, ...loaderData.policies];
+  const policies = policyOptionsForMode(mode, loaderData.policies);
   const selectedPolicy = policies.find(policy => policy.id === policyId);
 
   /**
@@ -393,8 +402,12 @@ export default function Check() {
 
   function changeMode(nextMode: AssessmentMode) {
     if (nextMode === mode) return;
+    const nextPolicyId = policyId === samplePolicyId || policyId === livePolicyId
+      ? (nextMode === "sample" ? samplePolicyId : livePolicyId)
+      : policyId;
     setMode(nextMode);
-    setAssessment(invalidateAssessmentForContext(assessment, { mode: nextMode, policyId }));
+    setPolicyId(nextPolicyId);
+    setAssessment(invalidateAssessmentForContext(assessment, { mode: nextMode, policyId: nextPolicyId }));
     setRecovery(null);
     setError("");
     setSaveMessage("");
@@ -428,9 +441,7 @@ export default function Check() {
           <button type="button" className={mode === "sample" ? "active" : ""} aria-pressed={mode === "sample"} onClick={() => changeMode("sample")}>SAMPLE DATA</button>
           <button type="button" className={mode === "live" ? "active" : ""} aria-pressed={mode === "live"} disabled={!liveAvailable} onClick={() => changeMode("live")}>LIVE CENTAUR</button>
         </div>
-        <div className="notice" role="status">{liveAvailable
-          ? "Live Centaur access and operator terms are confirmed by the server."
-          : "LIVE CENTAUR unavailable: the server has not confirmed operator credentials, enablement, account access, licence and terms. The configured policy fallback applies; no sample evidence is substituted."}</div>
+        {!liveAvailable && <div className="notice" role="status">LIVE CENTAUR unavailable: the server has not confirmed operator credentials, enablement, account access, licence and terms. The configured policy fallback applies; no sample evidence is substituted.</div>}
         <h2>Policy</h2>
         <div className="field">
           <label htmlFor="policy">Policy used by this check</label>

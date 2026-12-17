@@ -9,6 +9,7 @@ import {
   invalidateAssessmentForContext,
   saveReviewedRun,
   sourceStatusMessage,
+  policyOptionsForMode,
 } from "./check";
 import type { StoredCheck } from "./check";
 import type { TradeIntent } from "~/lib/types";
@@ -24,6 +25,17 @@ const result = {
 };
 
 describe("Check assessment behaviour", () => {
+  it("uses a clearly named built-in policy for each assessment mode", () => {
+    const accountPolicies = [{ id: "account-policy", name: "My policy", version: 2 }];
+    expect(policyOptionsForMode("sample", accountPolicies)).toEqual([
+      { id: "sample-demo-v1", name: "Public sample policy", version: 1 },
+      { id: "account-policy", name: "My policy", version: 2 },
+    ]);
+    expect(policyOptionsForMode("live", accountPolicies)).toEqual([
+      { id: "live-centaur-v1", name: "Public live Centaur policy", version: 1 },
+      { id: "account-policy", name: "My policy", version: 2 },
+    ]);
+  });
   it("keeps the evaluated fallback and exact provider state from a non-2xx live response", async () => {
     const fetcher = vi.fn().mockResolvedValue(new Response(JSON.stringify({
       ...result,

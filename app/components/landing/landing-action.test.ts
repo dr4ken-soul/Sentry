@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { samplePolicy } from "~/lib/policy";
+import { livePolicy, samplePolicy } from "~/lib/policy";
 import { action as sampleCheckAction } from "~/routes/api.checks.sample";
 import { deriveLiveCentaurState } from "./live-state";
 
@@ -73,7 +73,7 @@ describe("landing live action", () => {
         checks: [],
         freshness: { fallbackApplied: "HOLD" },
         mode: "live",
-        policyId: samplePolicy.id,
+        policyId: livePolicy.id,
         pendingRunId: "pending-run-123",
       });
     }));
@@ -94,7 +94,7 @@ describe("landing live action", () => {
     expect(payload.branch).toBe("live");
     expect(payload.result?.verdict).toBe("HOLD");
     expect(payload.result?.pendingRunId).toBe("pending-run-123");
-    expect(forwardedBody?.policyId).toBe(samplePolicy.id);
+    expect(forwardedBody?.policyId).toBe(livePolicy.id);
   });
 });
 

@@ -1,7 +1,7 @@
 import { Form, useActionData, useLoaderData, useNavigation, Link } from "react-router";
 import type { Route } from "./+types/home";
 import type { EvaluationResult, TradeIntent } from "~/lib/types";
-import { samplePolicy } from "~/lib/policy";
+import { livePolicy, samplePolicy } from "~/lib/policy";
 import { deriveLiveCentaurState } from "~/components/landing/live-state";
 
 const demo: TradeIntent = {
@@ -43,8 +43,9 @@ export async function action({ request }: Route.ActionArgs) {
     : Object.fromEntries(await (await request.formData()).entries());
   const intent = typeof body.intent === "string" ? JSON.parse(body.intent) : body.intent ?? demo;
   const branch = body.branch === "live" ? "live" : "sample";
-  const policyId = typeof body.policyId === "string" ? body.policyId : samplePolicy.id;
-  if (policyId !== samplePolicy.id) {
+  const policyId = typeof body.policyId === "string" ? body.policyId : body.branch === "live" ? livePolicy.id : samplePolicy.id;
+  const expectedPolicyId = branch === "live" ? livePolicy.id : samplePolicy.id;
+  if (policyId !== expectedPolicyId) {
     return Response.json({
       branch,
       sourceStatus: "unavailable",
@@ -154,7 +155,7 @@ export default function Home() {
           </div>
           <Form method="post">
             <input type="hidden" name="branch" value="live" />
-            <input type="hidden" name="policyId" value={samplePolicy.id} />
+            <input type="hidden" name="policyId" value={livePolicy.id} />
             <input type="hidden" name="intent" value={JSON.stringify(demo)} />
             <button className="btn" disabled={nav.state !== "idle"}>{nav.state !== "idle" ? "Checking" : "Run live check"}</button>
           </Form>

@@ -32,4 +32,9 @@ describe("audit3 Check UI contracts", () => {
     expect(source).toContain("liveAvailable");
     expect(source).toMatch(/disabled=\{!liveAvailable\}/);
   });
+
+  it("does not repeat live availability confirmation beside the live mode control", async () => {
+    const source = await readFile("app/routes/check.tsx", "utf8");
+    expect(source).not.toContain("Live Centaur access and operator terms are confirmed by the server.");
+  });
 });

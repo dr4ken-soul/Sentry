@@ -51,7 +51,7 @@ describe("audit3 Check API contracts", () => {
       delete process.env.OPERATOR_LEGAL_NAME;
       delete process.env.PRIVACY_CONTACT_EMAIL;
       delete process.env.OPERATOR_LEGAL_ADDRESS;
-      const response = await action({ request: new Request("https://sentry.test/api/checks/live", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ intent, policyId: "sample-demo-v1" }) }), params: {}, context: {} } as never);
+      const response = await action({ request: new Request("https://sentry.test/api/checks/live", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ intent, policyId: "live-centaur-v1" }) }), params: {}, context: {} } as never);
       expect(response.status).toBe(503);
       const body = await response.json() as { liveAvailable?: boolean; sourceStatus?: string };
       expect(body.liveAvailable).toBe(false);

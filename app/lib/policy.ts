@@ -21,7 +21,11 @@ export const policySchema = z.object({
 export function parsePolicy(input: unknown): Policy { return policySchema.parse(input) as Policy; }
 
 export const samplePolicy: Policy = {
-  id: "sample-demo-v1", version: 1, name: "Public sample demo policy", evidenceFallback: "HOLD",
+  id: "sample-demo-v1", version: 1, name: "Public sample policy", evidenceFallback: "HOLD",
+  rules: { PAIR_ALLOWLIST: { enabled: true, allowedPairs: ["BTC/USD", "ETH/USD"] }, SIDE_ALLOWLIST: { enabled: false }, ORDER_TYPE_ALLOWLIST: { enabled: false }, MAX_BASE_QTY: { enabled: false }, MAX_LIMIT_NOTIONAL: { enabled: false }, CENTAUR_EVIDENCE_REQUIRED: { enabled: true }, CENTAUR_EVIDENCE_MAX_AGE: { enabled: false } },
+};
+export const livePolicy: Policy = {
+  id: "live-centaur-v1", version: 1, name: "Public live Centaur policy", evidenceFallback: "HOLD",
   rules: { PAIR_ALLOWLIST: { enabled: true, allowedPairs: ["BTC/USD", "ETH/USD"] }, SIDE_ALLOWLIST: { enabled: false }, ORDER_TYPE_ALLOWLIST: { enabled: false }, MAX_BASE_QTY: { enabled: false }, MAX_LIMIT_NOTIONAL: { enabled: false }, CENTAUR_EVIDENCE_REQUIRED: { enabled: true }, CENTAUR_EVIDENCE_MAX_AGE: { enabled: false } },
 };
 export function emptyPolicy(name: string): Policy {

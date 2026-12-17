@@ -1,7 +1,7 @@
 import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
 import { InMemoryRepository, setRepositoryForTesting } from "./persistence";
 import { hashCredential } from "./credentials";
-import { samplePolicy } from "./policy";
+import { livePolicy, samplePolicy } from "./policy";
 import { clearRateLimitsForTesting } from "./rate-limit";
 
 const sessionState = vi.hoisted(() => ({ ownerId: "owner-a" as string | null }));
@@ -32,7 +32,7 @@ describe("CD-06", () => {
   beforeEach(() => { sessionState.ownerId = "owner-a"; process.env.SENTRY_RATE_LIMIT_SAMPLE_MAX = "2";
     delete process.env.SENTRY_RATE_LIMIT_LIVE_MAX; process.env.SENTRY_RATE_LIMIT_WINDOW_MS = "60000"; });
   it("returns 429 and fresh key starts fresh", async () => { const { action } = await import("../routes/api.checks.sample"); const one = await action({ request: req("/api/checks/sample", { intent, policyId: samplePolicy.id }, { headers: { "x-forwarded-for": "192.0.2.1" } }), params: {}, context: {} } as never); const two = await action({ request: req("/api/checks/sample", { intent, policyId: samplePolicy.id }, { headers: { "x-forwarded-for": "192.0.2.1" } }), params: {}, context: {} } as never); const three = await action({ request: req("/api/checks/sample", { intent, policyId: samplePolicy.id }, { headers: { "x-forwarded-for": "192.0.2.1" } }), params: {}, context: {} } as never); const fresh = await action({ request: req("/api/checks/sample", { intent, policyId: samplePolicy.id }, { headers: { "x-forwarded-for": "192.0.2.2" } }), params: {}, context: {} } as never); expect(one.status, await one.clone().text()).toBe(200); expect(two.status).toBe(200); expect(three.status).toBe(429); expect(Number(three.headers.get("retry-after"))).toBeGreaterThan(0); expect(fresh.status).toBe(200); }); it("rate limits the live route before provider work", async()=>{ clearRateLimitsForTesting(); process.env.SENTRY_RATE_LIMIT_LIVE_MAX="1";
-    delete process.env.SENTRY_RATE_LIMIT_SAMPLE_MAX; const {action}=await import("../routes/api.checks.live"); const first=await action({request:req("/api/checks/live",{intent,policyId:samplePolicy.id},{headers:{"x-forwarded-for":"198.51.100.1"}}),params:{},context:{}} as never); const second=await action({request:req("/api/checks/live",{intent,policyId:samplePolicy.id},{headers:{"x-forwarded-for":"198.51.100.1"}}),params:{},context:{}} as never); expect(first.status).not.toBe(429); expect(second.status).toBe(429); expect(Number(second.headers.get("retry-after"))).toBeGreaterThan(0); });
+    delete process.env.SENTRY_RATE_LIMIT_SAMPLE_MAX; const {action}=await import("../routes/api.checks.live"); const first=await action({request:req("/api/checks/live",{intent,policyId:livePolicy.id},{headers:{"x-forwarded-for":"198.51.100.1"}}),params:{},context:{}} as never); const second=await action({request:req("/api/checks/live",{intent,policyId:livePolicy.id},{headers:{"x-forwarded-for":"198.51.100.1"}}),params:{},context:{}} as never); expect(first.status).not.toBe(429); expect(second.status).toBe(429); expect(Number(second.headers.get("retry-after"))).toBeGreaterThan(0); });
 });
 
 describe("CD-07", () => {
@@ -42,7 +42,7 @@ describe("CD-07", () => {
 
 describe("CD-15", () => {
   beforeEach(() => { clearRateLimitsForTesting(); process.env.CENTAUR_API_KEY = "k"; process.env.CENTAUR_LIVE_ENABLED = "true"; process.env.CENTAUR_ACCESS_TERMS_CONFIRMED = "true"; });
-  it("includes policyVersion", async () => { const s = await import("../routes/api.checks.sample"); const sr = await s.action({ request: req("/api/checks/sample", { intent, policyId: samplePolicy.id }), params: {}, context: {} } as never); expect(sr.status, await sr.clone().text()).toBe(200); expect((await sr.json() as { policyVersion?: number }).policyVersion).toBe(samplePolicy.version); const l = await import("../routes/api.checks.live"); const lr = await l.action({ request: req("/api/checks/live", { intent, policyId: samplePolicy.id }), params: {}, context: {} } as never); expect((await lr.clone().json() as { policyVersion?: number }).policyVersion).toBe(samplePolicy.version); });
+  it("includes policyVersion", async () => { const s = await import("../routes/api.checks.sample"); const sr = await s.action({ request: req("/api/checks/sample", { intent, policyId: samplePolicy.id }), params: {}, context: {} } as never); expect(sr.status, await sr.clone().text()).toBe(200); expect((await sr.json() as { policyVersion?: number }).policyVersion).toBe(samplePolicy.version); const l = await import("../routes/api.checks.live"); const lr = await l.action({ request: req("/api/checks/live", { intent, policyId: livePolicy.id }), params: {}, context: {} } as never); expect((await lr.clone().json() as { policyVersion?: number }).policyVersion).toBe(livePolicy.version); });
 });
 
 describe("CD-03/CD-04", () => {

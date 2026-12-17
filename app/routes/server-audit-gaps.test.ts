@@ -1,7 +1,7 @@
 import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
 import { InMemoryRepository, setRepositoryForTesting } from "~/lib/persistence";
 import { hashCredential } from "~/lib/credentials";
-import { samplePolicy } from "~/lib/policy";
+import { livePolicy, samplePolicy } from "~/lib/policy";
 
 const sessionState = vi.hoisted(() => ({ ownerId: "owner-a" as string | null }));
 vi.mock("~/lib/session.server", () => ({
@@ -113,7 +113,7 @@ describe("server audit gaps: truthful registry and freshness", () => {
     vi.stubGlobal("fetch", fetchSpy);
 
     const { action } = await import("./api.checks.live");
-    const response = await action({ request: jsonRequest("/api/checks/live", { intent, policyId: samplePolicy.id }), params: {}, context: {} } as never);
+    const response = await action({ request: jsonRequest("/api/checks/live", { intent, policyId: livePolicy.id }), params: {}, context: {} } as never);
 
     expect(response.status).toBe(503);
     expect(fetchSpy).not.toHaveBeenCalled();
@@ -153,7 +153,7 @@ describe("server audit gaps: truthful registry and freshness", () => {
     vi.stubGlobal("fetch", fetchSpy);
 
     const { action } = await import("./api.checks.live");
-    const response = await action({ request: jsonRequest("/api/checks/live", { intent, policyId: samplePolicy.id }), params: {}, context: {} } as never);
+    const response = await action({ request: jsonRequest("/api/checks/live", { intent, policyId: livePolicy.id }), params: {}, context: {} } as never);
 
     expect(response.status).toBe(200);
     const body = await response.json() as { pairRegistry?: { source?: string } };

@@ -1,14 +1,14 @@
 import type { Route } from "./+types/api.checks.live";
 import { parseIntent, readJsonBody } from "~/lib/validation";
 import { evaluate, resolveApprovedPairRegistry, createPendingRun } from "~/lib/evaluator";
-import { samplePolicy } from "~/lib/policy";
+import { livePolicy } from "~/lib/policy";
 import { resolveCentaurEvidence } from "~/lib/centaur";
 import { resolveCentaurAccess } from "~/lib/centaur-access";
 import { repository } from "~/lib/persistence";
 import { ownerIdFromSession } from "~/lib/session.server";
 import { consumeRateLimit, rateLimitConfig, requestKey } from "~/lib/rate-limit";
 export function liveAccessConfigured(env: NodeJS.ProcessEnv = process.env) { return resolveCentaurAccess(env).allowed; }
-async function resolvePolicy(request: Request, policyId: string) { if (policyId === samplePolicy.id) return samplePolicy; const owner = await ownerIdFromSession(request); if (!owner) return null; const stored = await repository.getPolicy(owner, policyId); return stored?.policy ?? null; }
+async function resolvePolicy(request: Request, policyId: string) { if (policyId === livePolicy.id) return livePolicy; const owner = await ownerIdFromSession(request); if (!owner) return null; const stored = await repository.getPolicy(owner, policyId); return stored?.policy ?? null; }
 export async function action({ request }: Route.ActionArgs) {
   try {
     const body = await readJsonBody(request) as { intent?: unknown; policyId?: string; save?: boolean };
