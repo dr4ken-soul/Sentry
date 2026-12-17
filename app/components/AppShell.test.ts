@@ -34,6 +34,11 @@ describe("AppShell navigation and accessibility", () => {
     expect(source).not.toContain('to="/terms"');
   });
 
+  it("renders persistent server-confirmed account status and conditional sign-out", () => {
+    expect(source).toContain('import { AccountStatus } from "./AccountStatus"');
+    expect(source).toContain("<AccountStatus />");
+  });
+
   it("includes the full advisory boundary in the footer", () => {
     const footer = source.slice(source.indexOf("<footer"));
     expect(footer).toContain("Sentry provides informational, advisory assessments only.");

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { PrivyProvider, usePrivy } from "@privy-io/react-auth";
 import { exchangePrivySession, privyAccessToken } from "~/lib/privy-client";
 
-const EXCHANGED_PRIVY_SESSION_KEY = "sentry.privy.exchangedSession";
+export const EXCHANGED_PRIVY_SESSION_KEY = "sentry.privy.exchangedSession";
 
 /**
  * Mounts Privy on the client only.

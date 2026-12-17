@@ -2,6 +2,7 @@ import { Link, NavLink, Outlet, useLocation, useRouteLoaderData } from "react-ro
 import { useEffect, useRef } from "react";
 import { LegalLinks } from "./LegalLinks";
 import { PrivyRoot } from "./PrivyRoot";
+import { AccountStatus } from "./AccountStatus";
 
 const links = [
   ["/check", "Check"],
@@ -61,6 +62,7 @@ export function AppShell() {
               </NavLink>
             ))}
           </nav>
+          <AccountStatus />
         </div>
       </header>
       <main id="main">

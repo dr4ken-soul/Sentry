@@ -27,6 +27,13 @@ describe("Google sign-in control", () => {
     expect(openPrivyLogin(undefined)).toBe(false);
   });
 
+  it("confirms the server session and replaces sign-in with a connected state", async () => {
+    const source = await readFile("app/components/GoogleSignIn.tsx", "utf8");
+    expect(source).toContain("/api/auth/session");
+    expect(source).toContain("Account connected");
+    expect(source).toContain("setConnected(Boolean(state.authenticated))");
+  });
+
   it("is used instead of a GET link on the account surfaces", async () => {
     for (const file of ["app/routes/runs.tsx", "app/routes/integrate.tsx"]) {
       const source = await readFile(file, "utf8");

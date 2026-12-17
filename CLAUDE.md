@@ -110,6 +110,7 @@ Confirmed 2026-12-15: the Centaur partner account and its data-display terms are
 - The browser calls `privy.login()` and observes asynchronous authentication in `PrivyBridge`; it does not treat the modal-open call as completion.
 - `POST /auth/privy` enforces same-origin, method, content-type and size constraints, verifies the access token server-side, and issues Sentry's HttpOnly signed session cookie.
 - Better Auth remains mounted as a fallback route boundary; direct Google OAuth is optional and not a production blocker.
+- Account UI reads `/api/auth/session` from the server-owned cookie. The persistent navigation shows `Account connected` and `Sign out` only while authenticated. Sign-out ends the Privy session, revokes the local Sentry cookie, clears the exchange marker, and hides the control only after revocation succeeds.
 
 ### Durable persistence
 

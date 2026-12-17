@@ -25,7 +25,7 @@ The production server build uses React Router framework mode and the official `@
 |---|---|
 | Durable persistence (Supabase Postgres) | **Connected** — schema applied at boot; `database: true` in `/api/health` |
 | Centaur live evidence | **Enabled** — every documented scope reaches 200, including the partner-only `webhooks.manage` |
-| Account authentication | **Enabled through Privy** — Google and email sign-in are configured in production; direct Better Auth Google OAuth remains an optional fallback |
+| Account authentication | **Enabled through Privy** — Google and email sign-in are configured in production; direct Better Auth Google OAuth remains an optional fallback. The navigation shows a server-confirmed `Account connected` state and exposes sign-out only after authentication |
 | CoinGecko pair candidates | **Demo key verified; importer gated** — `COINGECKO_API_KEY` works against CoinGecko Demo (`200`), not Pro. `COINGECKO_PRO=false`; `COINGECKO_APPROVED_EXCHANGES=binance,coinbase,kraken` is configured. Commercial activation additionally requires `COINGECKO_TERMS_ACCEPTED=true` and `COINGECKO_IMPORTER_ENABLED=true` |
 | Privacy notice and terms | **Published** — operator identity, contact, processors, transfer locations, effective date and governing law are configured; `/privacy` and `/terms` are live |
 | Optional AI explanation | **Off** — enabled only when `AI_PROVIDER`/`AI_API_KEY` are set; it never affects the deterministic verdict |
