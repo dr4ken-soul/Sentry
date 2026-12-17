@@ -86,7 +86,7 @@ describe("documentation and code agree", () => {
     expect(readme).toContain("Account authentication");
     expect(readme).toContain("**Enabled through Privy**");
     expect(readme).toContain("Privacy notice and terms");
-    expect(readme).toContain("**Published**");
+    expect(readme).toContain("configured publication content not verified");
     for (const name of ["APP_BLUEPRINT.md", "BUILD_GUIDE.md", "CLAUDE.md", "FRONTEND_SPEC.md", "AUDIT.md", "SPEC_AUDIT.md"]) {
       const text = await read(name);
       expect(text).toMatch(/Privy/i);

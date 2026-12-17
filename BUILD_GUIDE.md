@@ -21,6 +21,8 @@ The product boundary is advisory: a proposed trade is evaluated, not executed. D
 
 ## 2. Before implementation
 
+> **Current implementation note.** The milestones below are the original build sequence and are retained as historical design rationale. For the shipped implementation, use sections 3a and 4 as the current configuration and verification guide. The shipped runtime is Vercel React Router with Supabase Postgres; Workers/D1 is a portability boundary, not the production deployment. The shipped CoinGecko importer is an authenticated review action, not a scheduled 20-hour sync.
+
 ### Product decisions and remaining gates
 
 **Already approved:**

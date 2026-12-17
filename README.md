@@ -27,7 +27,7 @@ The production server build uses React Router framework mode and the official `@
 | Centaur live evidence | **Enabled** — every documented scope reaches 200, including the partner-only `webhooks.manage` |
 | Account authentication | **Enabled through Privy** — Google and email sign-in are configured in production; direct Better Auth Google OAuth remains an optional fallback |
 | CoinGecko pair candidates | **Demo key verified; importer gated** — `COINGECKO_API_KEY` works against CoinGecko Demo (`200`), not Pro. `COINGECKO_PRO=false`; `COINGECKO_APPROVED_EXCHANGES=binance,coinbase,kraken` is configured. Commercial activation additionally requires `COINGECKO_TERMS_ACCEPTED=true` and `COINGECKO_IMPORTER_ENABLED=true` |
-| Privacy notice and terms | **Published** — operator identity, contact, processors, transfer locations, effective date and governing law are configured; `/privacy` and `/terms` are live |
+| Privacy notice and terms | **Routes reachable; configured publication content not verified** — production `/privacy` and `/terms` currently render working-draft notices rather than the configured publication documents |
 | Optional AI explanation | **Off** — enabled only when `AI_PROVIDER`/`AI_API_KEY` are set; it never affects the deterministic verdict |
 
 The remaining items need operator-supplied credentials or approvals, not further implementation. Production authentication uses Privy for Google and email; the server verifies the Privy access token before issuing Sentry's signed session cookie.

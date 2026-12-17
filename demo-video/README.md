@@ -4,7 +4,8 @@
 
 ## Output
 
-- `out/sentry-demo.mp4` — final deadline master
+- `out/sentry-demo.mp4` — final deadline master (90 s, 1920x1080, 30fps, H.264/AAC; still-sequence fallback)
+- SHA-256: `41c0c36e43fe02c32283ac5170558131612b265e72de9806208f2c7d07b3cd84`
 - `src/` — Remotion source composition (editable, deterministic)
 - `stills/` — full-resolution approved proof frames
 - `captures/` — genuine Sentry UI captures
