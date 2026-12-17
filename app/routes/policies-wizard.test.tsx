@@ -20,6 +20,7 @@ describe("Policies guided builder", () => {
 
     expect(html).toContain("Guided builder · Step 1 of 3");
     expect(html).toContain("Next: select rules");
+    expect(html.match(/Next: select rules/g)).toHaveLength(1);
     expect(html).not.toContain("Selected rule");
     expect(html).not.toContain("Create policy");
   });

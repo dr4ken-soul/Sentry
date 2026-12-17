@@ -246,7 +246,6 @@ export function PoliciesView({ initialBuilderStep }: { initialBuilderStep?: numb
                 <option>HOLD</option><option>ALLOW</option><option>BLOCK</option>
               </select>
             </div>
-            <button type="button" className="btn" onClick={() => setBuilderStep(step => policyWizardReducer(step, { type: "next" }))}>Next: select rules</button>
           </>}
 
           {editingId && <>
@@ -333,15 +332,17 @@ export function PoliciesView({ initialBuilderStep }: { initialBuilderStep?: numb
             </fieldset>
           </>}
 
-          {(!editingId && builderStep < 3) ? (
-            <button type="button" className="btn" onClick={() => setBuilderStep(step => policyWizardReducer(step, { type: "next" }))}>
-              {builderStep === 1 ? "Next: select rules" : "Next: review and save"}
-            </button>
-          ) : (
-            <button className="btn" disabled={saving}>{saving ? "Saving…" : editingId ? "Save new version" : "Create policy"}</button>
-          )}
-          {editingId && <button type="button" className="btn secondary" onClick={() => editingPolicy && restorePolicy(editingPolicy)}>Cancel edit</button>}
-          {!editingId && builderStep === 3 && <button type="button" className="btn secondary" onClick={() => setBuilderStep(step => policyWizardReducer(step, { type: "back" }))}>Back: configure rules</button>}
+          <div className="action-row">
+            {(!editingId && builderStep < 3) ? (
+              <button type="button" className="btn" onClick={() => setBuilderStep(step => policyWizardReducer(step, { type: "next" }))}>
+                {builderStep === 1 ? "Next: select rules" : "Next: review and save"}
+              </button>
+            ) : (
+              <button className="btn" disabled={saving}>{saving ? "Saving…" : editingId ? "Save new version" : "Create policy"}</button>
+            )}
+            {editingId && <button type="button" className="btn secondary" onClick={() => editingPolicy && restorePolicy(editingPolicy)}>Cancel edit</button>}
+            {!editingId && builderStep === 3 && <button type="button" className="btn secondary" onClick={() => setBuilderStep(step => policyWizardReducer(step, { type: "back" }))}>Back: configure rules</button>}
+          </div>
         </form>
       </section>
 

@@ -61,4 +61,16 @@ describe("Clearance CSS", () => {
     expect(css).toContain("object-fit:contain");
     expect(css).not.toContain("background-size:cover");
   });
+  it("defines a shared vertical rhythm for panels, forms, fields, actions, notices, and workflow steps", () => {
+    expect(compact).toMatch(/\.panel\{[^}]*padding:var\(--space-5\)/);
+    expect(compact).toMatch(/\.panel\{[^}]*gap:var\(--space-5\)/);
+    expect(compact).toMatch(/\.form-grid\{[^}]*gap:var\(--space-4\)/);
+    expect(compact).toMatch(/\.field\{[^}]*gap:var\(--space-2\)/);
+    expect(compact).toMatch(/\.form-stack\{[^}]*gap:var\(--space-5\)/);
+    expect(compact).toMatch(/\.action-row\{[^}]*gap:var\(--space-3\)/);
+    expect(compact).toMatch(/\.workflow-step\{[^}]*gap:var\(--space-4\)/);
+    expect(compact).toMatch(/\.notice\{[^}]*padding:var\(--space-4\)/);
+    expect(compact).toMatch(/\.page-head\{[^}]*gap:var\(--space-4\)/);
+  });
+
 });

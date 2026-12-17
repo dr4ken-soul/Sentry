@@ -111,41 +111,58 @@ export default function Integrate() {
     <div className="page-head"><span className="tag">PROTOCOL BENCH</span><h1>Connect an agent</h1><p>Issue a per-agent credential, review the real request shape, and run a non-executing assessment test.</p></div>
     <div className="workbench">
       <section className="panel">
+        <div className="workflow-step">
         <h2>1 · Explain the advisory boundary</h2>
         <div className="notice">Sentry provides informational, advisory assessments only. It is not investment advice and does not guarantee safety, suitability, accuracy, or outcomes. Sentry does not place, route, or execute orders and does not hold funds or assets. The calling agent/operator independently decides whether to act.</div>
+        </div>
 
+        <div className="workflow-step">
         <h2>2 · Onboard an account</h2>
         <p>Sign in before creating an agent. After sign-in, return to the create-agent step; this page remains available to complete setup.</p>
         <GoogleSignIn callbackPath="/integrate" />
         {message && <p role="alert">{message}</p>}
+        </div>
 
+        <div className="workflow-step">
         <h2 id="create-agent">3 · Create a named agent</h2>
         <p>Give the agent a name you can recognize in the credential list.</p>
         <form onSubmit={create}>
           <div className="field"><label htmlFor="agent-label">Agent label</label><input id="agent-label" required value={label} onChange={e => setLabel(e.target.value)} /></div>
           <button className="btn">Create agent</button>
         </form>
+        </div>
 
+        <div className="workflow-step">
         <h2>4 · Issue the credential once</h2>
         {credential ? <div className="notice">
           <strong>Store this credential securely</strong>
           <p>The server stores only its hash. This plaintext is shown only once at creation; it cannot be recovered later.</p>
           <pre aria-label="Newly issued credential">{credential}</pre>
-          <button type="button" className="btn secondary" onClick={() => void copy("credential", credential)}>Copy credential</button>
-          <span role="status" aria-live="polite"> {copyStatus(copyState)}</span>
+          <div className="action-row">
+            <button type="button" className="btn secondary" onClick={() => void copy("credential", credential)}>Copy credential</button>
+            <span role="status" aria-live="polite">{copyStatus(copyState)}</span>
+          </div>
         </div> : <p>Create an agent above to issue its credential. Credential setup resumes here after sign-in; the secret is never re-displayed after creation.</p>}
+        </div>
 
+        <div className="workflow-step">
         <h2>5 · Review the example request and response</h2>
         <p>Replace <code>{'<SENTRY_DEPLOYMENT_ORIGIN>'}</code>, <code>{'<AGENT_CREDENTIAL>'}</code>, and <code>{'<YOUR_POLICY_ID>'}</code>. The intent is inert example data only.</p>
         <pre aria-label="Example agent request">{requestExample}</pre>
-        <button type="button" className="btn secondary" onClick={() => void copy("request", requestExample)}>Copy example request</button>
-        {copyState.kind === "request" && copyState.status === "copied" && <span role="status" aria-live="polite"> Example request copied.</span>}
-        {copyState.kind === "request" && (copyState.status === "unavailable" || copyState.status === "blocked") && <span role="status" aria-live="polite"> Clipboard unavailable or blocked. Select the example and copy it manually.</span>}
+        <div className="action-row">
+          <button type="button" className="btn secondary" onClick={() => void copy("request", requestExample)}>Copy example request</button>
+          {copyState.kind === "request" && copyState.status === "copied" && <span role="status" aria-live="polite">Example request copied.</span>}
+          {copyState.kind === "request" && (copyState.status === "unavailable" || copyState.status === "blocked") && <span role="status" aria-live="polite">Clipboard unavailable or blocked. Select the example and copy it manually.</span>}
+        </div>
         <pre aria-label="Example agent response">{responseExample}</pre>
-        <button type="button" className="btn secondary" onClick={() => void copy("response", responseExample)}>Copy example response</button>
-        {copyState.kind === "response" && copyState.status === "copied" && <span role="status" aria-live="polite"> Example response copied.</span>}
-        {copyState.kind === "response" && (copyState.status === "unavailable" || copyState.status === "blocked") && <span role="status" aria-live="polite"> Clipboard unavailable or blocked. Select the example and copy it manually.</span>}
+        <div className="action-row">
+          <button type="button" className="btn secondary" onClick={() => void copy("response", responseExample)}>Copy example response</button>
+          {copyState.kind === "response" && copyState.status === "copied" && <span role="status" aria-live="polite">Example response copied.</span>}
+          {copyState.kind === "response" && (copyState.status === "unavailable" || copyState.status === "blocked") && <span role="status" aria-live="polite">Clipboard unavailable or blocked. Select the example and copy it manually.</span>}
+        </div>
+        </div>
 
+        <div className="workflow-step">
         <h2>6 · Run a non-executing test</h2>
         <p>The endpoint evaluates inert intent only. It never submits, routes, or executes an order.</p>
         {!credential && <p className="notice">Create or paste a credential before running the test. <Link to="/policies">Create or select a policy</Link>, then return to the <a href="#create-agent">create-agent step</a>.</p>}
@@ -165,10 +182,13 @@ export default function Integrate() {
         <button type="button" className="btn" onClick={runTest} disabled={testing}>{testing ? "Running…" : "Run test"}</button>
         {testResult && <div className="notice" role="status">{testResult}</div>}
         {testDetail.length > 0 && <ul className="rule-summary">{testDetail.map((line, index) => <li key={index}>{line}</li>)}</ul>}
+        </div>
 
+        <div className="workflow-step">
         <h2>7 · Manage or revoke credentials</h2>
         <div className="row-list">{agents.map(a => <div className="row-item" key={a.id}><span>{a.label}</span><button className="btn secondary" onClick={() => revoke(a.id)}>{a.revokedAt ? "Revoked" : "Revoke"}</button></div>)}</div>
         <button type="button" className="btn secondary" onClick={load}>Refresh agents</button>
+        </div>
       </section>
     </div>
   </div>;
