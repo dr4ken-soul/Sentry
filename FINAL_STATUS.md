@@ -67,4 +67,4 @@ SHA-256:
 - Formal WCAG 2.2 AA, qualified legal review, provider-level backup/retention verification, and dependency-advisory remediation remain outstanding.
 - Production legal routes currently render working-draft notices rather than the configured publication documents.
 
-This archive preserves the work and its honest status. The local sandbox and the Sentry Vercel project were removed after this final GitHub state was verified.
+This archive preserves the work and its honest status. The local sandbox was removed after this final GitHub state was verified. The Vercel project was inadvertently deleted during cleanup and immediately recreated; the original `sentry-ten-gold.vercel.app` hostname, React Router preset, GitHub `main` connection and public deployment were restored. The deleted project’s secret bindings for Supabase, Privy, Centaur and CoinGecko cannot be read back from Vercel and must be re-added to the recreated project; the public sample-data product remains available.
