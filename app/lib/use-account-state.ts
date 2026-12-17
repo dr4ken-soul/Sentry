@@ -58,11 +58,9 @@ export function useAccountState(): AccountStateController {
       // still required and remains the source of truth for Sentry access.
       const privy = typeof window !== "undefined" ? window.__sentryPrivy : undefined;
       if (privy) await privy.logout().catch(() => undefined);
-      const response = await fetch("/auth/privy", {
-        method: "DELETE",
-        credentials: "same-origin",
-        cache: "no-store",
-      });
+      const response = state.provider === "better-auth"
+        ? await fetch("/auth/sign-out", { method: "POST", credentials: "same-origin", cache: "no-store" })
+        : await fetch("/auth/privy", { method: "DELETE", credentials: "same-origin", cache: "no-store" });
       if (!response.ok) throw new Error("Could not sign out.");
       sessionStorage.removeItem("sentry.privy.exchangedSession");
       setState(SIGNED_OUT);
