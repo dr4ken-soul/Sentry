@@ -69,9 +69,9 @@ User-facing five destinations: Check, Runs, Policies, Sources, Integrate. Landin
 
 ### 4.1 Public sample assessment
 
-1. Build both modes together: Landing CTA opens `/check` in clearly labeled `SAMPLE DATA` mode, and the public demo exposes a distinct `LIVE CENTAUR` choice. Implement the server-side live adapter and mode/UI states now using documented contracts and mocked tests; while partner access and data-display rights are unconfirmed, keep real API requests disabled and show the true unavailable state.
+1. Build both modes together: Landing CTA opens `/check` in clearly labeled `SAMPLE DATA` mode, and the public demo exposes a distinct `LIVE CENTAUR` choice. Implement the server-side live adapter and mode/UI states now using documented contracts and mocked tests. Partner access and data-display rights were confirmed on 2026-12-15; live requests are enabled behind the shared runtime gate. If a gate later becomes unavailable, show the true unavailable state.
 2. User may edit supported input fields; both modes use the selected FIX Latest `NewOrderSingle` / FIX JSON v1 crypto-spot profile described in §5.2.
-3. `Run check` posts to the chosen evaluation path and never executes a trade. In sample mode, the deterministic evaluator processes explicit synthetic fixtures; it does not return a canned verdict. In live mode, use only actual permitted Centaur data; until permission exists, report the true unavailable status and configured fallback.
+3. `Run check` posts to the chosen evaluation path and never executes a trade. In sample mode, the deterministic evaluator processes explicit synthetic fixtures; it does not return a canned verdict. In live mode, use only actual permitted Centaur data. If a runtime gate or provider request later becomes unavailable, report the true unavailable status and configured fallback.
 4. The server validates request and policy; in live mode it fetches and fully paginates permitted Centaur context. No fixture may enter the live-data path.
 5. UI displays ALLOW/HOLD/BLOCK, check-level outcomes, freshness, fallback and permitted source references, with `SAMPLE DATA` or `LIVE CENTAUR` labeling.
 6. Anonymous result exists only for current session. Saving or integrating offers account onboarding at that point, not before.

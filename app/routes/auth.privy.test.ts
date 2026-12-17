@@ -14,6 +14,8 @@ function request(method: string, body?: unknown, headers: Record<string, string>
 describe("Privy session exchange route", () => {
   beforeEach(() => {
     vi.stubEnv("BETTER_AUTH_TRUSTED_ORIGINS", origin);
+    vi.stubEnv("PRIVY_APP_ID", "test-privy-app");
+    vi.stubEnv("PRIVY_APP_SECRET", "test-privy-secret");
   });
 
   it("rejects a cross-origin token exchange", async () => {

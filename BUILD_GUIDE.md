@@ -9,7 +9,7 @@ The product boundary is advisory: a proposed trade is evaluated, not executed. D
 ## 1. Approved scope to build
 
 1. Public landing page first, with approved heading and copy, Gate Sequence and real interactive decision branch.
-2. Public no-login Check with two isolated modes built in parallel: default `SAMPLE DATA` fixtures run through the actual deterministic evaluator; separate server-side `LIVE CENTAUR` adapter, mode selection and UI states are also implemented now. Keep actual Centaur requests and live-mode activation disabled until access and data-use terms are confirmed; show the true unavailable state and configured fallback meanwhile. Anonymous results remain current-session only. Never fall back from live to fixtures or label fixtures as live.
+2. Public no-login Check with two isolated modes built in parallel: default `SAMPLE DATA` fixtures run through the actual deterministic evaluator; separate server-side `LIVE CENTAUR` adapter, mode selection and UI states are also implemented now. Live activation is enabled after access and data-use terms were confirmed on 2026-12-15. If a runtime gate later becomes unavailable, show the true unavailable state and configured fallback. Anonymous results remain current-session only. Never fall back from live to fixtures or label fixtures as live.
 3. Five Gate Rail destinations: Check, Runs, Policies, Sources, Integrate; all key workflows usable on mobile.
 4. Deterministic policy evaluation with `ALLOW/HOLD/BLOCK`, check-level explanations, permitted Centaur evidence references and freshness.
 5. Per-policy maximum evidence age and explicit missing/stale fallback; result reports the age and fallback used.
@@ -34,7 +34,7 @@ The product boundary is advisory: a proposed trade is evaluated, not executed. D
 - The Sentry-owned, provenance-tracked registry and manual pair review are approved. **CoinGecko Basic is the selected production candidate feed**, not an unresolved alternative search: $35/month monthly or $29/month billed annually, 100k monthly calls, 300 requests/minute, mandatory attribution. Implement the server-side ticker importer described in `APP_BLUEPRINT.md` §5.2 only after written confirmation that Sentry's customer-facing curated registry fits the plan terms. The live feed is not needed for the isolated hackathon sample demo; use the sample-only fixture there.
 - Use the stable rule IDs, exact units and deterministic order in `APP_BLUEPRINT.md` §5.2. User-set values only; do not add preset thresholds or enabled rules.
 - Session policy is approved: seven-day maximum, secure HTTP-only cookie, refreshed while active, server-side invalidation on logout/revoke. Verify the chosen auth implementation supports this exact behavior.
-- For the hackathon, do not wait for Centaur: build the isolated synthetic `SAMPLE DATA` path with the actual deterministic evaluator and, in parallel, implement the server-side `LIVE CENTAUR` adapter, configuration, mode selection, unavailable/error states and tests using documented contracts or mocked responses. Keep real Centaur requests and live activation disabled until partner access and applicable terms/data-use permission are confirmed. Show true unavailable/fallback meanwhile. Never mix fixtures into live mode or present sample content as live.
+- Both paths are implemented and live: the isolated synthetic `SAMPLE DATA` path uses the actual deterministic evaluator, while the server-side `LIVE CENTAUR` adapter is enabled after partner access and terms confirmation. If a runtime gate later becomes unavailable, show true unavailable/fallback. Never mix fixtures into live mode or present sample content as live.
 - In parallel, request written Centaur confirmation of eligibility, exact scopes, public demo/commercial display and derived-data rights, attribution, retention/deletion/suppression, fees/Order Form, and key/access timing. The public docs do not establish Sentry's eligibility or turnaround.
 - Use the advisory disclosure/privacy approach in `APP_BLUEPRINT.md` §7 as working product policy. Require qualified legal review and verified operator/vendor/contact/transfer facts before publication; do not invent legal details or ship empty placeholders.
 - Gemini remains off and is not part of v1 unless separately approved for implementation, plan, data flow and terms.
@@ -107,7 +107,7 @@ CoinGecko Basic is the selected production pair-candidate provider. Do not start
 
 ### Milestone 6 — Centaur adapter and live mode (build now, activate permission gated)
 
-Build the adapter and live-mode UI/state handling alongside `SAMPLE DATA`; do not postpone this code milestone while partner access is pending. Until the access and terms gates are confirmed, use contract tests/mocks only, keep actual Centaur requests disabled, and show the honest unavailable state. Do not present fixture responses as live.
+Build the adapter and live-mode UI/state handling alongside `SAMPLE DATA`; do not postpone this code milestone while partner access is pending. The access and terms gates were confirmed on 2026-12-15, so actual Centaur requests are enabled. Contract tests/mocks still cover failure paths, and the honest unavailable state remains implemented for a later gate failure. Do not present fixture responses as live.
 
 - Keep the API key in a server-side Vercel environment secret in production (or a Worker secret in the portable deployment); route all requests server-side.
 - Request minimum required scopes for the configured checks; do not request all available scopes.
@@ -117,12 +117,12 @@ Build the adapter and live-mode UI/state handling alongside `SAMPLE DATA`; do no
 - Attach attribution/original link when permitted. Do not persist source text/attachments. Persist source identifiers/URLs only after explicit Centaur confirmation.
 - Map permission denial, unavailable, stale, missing, rate limit and incomplete pagination to distinct typed states; fail closed only according to the selected policy, never silently allow.
 
-**Build exit evidence:** adapter contract tests and mocked integration tests pass; pagination, typed error states and sanitization are verified; no credential appears in client code or logs; fixtures remain visibly labeled and never appear as live. **Live activation evidence, still pending the external gate:** authorized partner credentials, confirmed permitted use, then successful real-data smoke test and end-to-end verification.
+**Build exit evidence:** adapter contract tests and mocked integration tests pass; pagination, typed error states and sanitization are verified; no credential appears in client code or logs; fixtures remain visibly labeled and never appear as live. **Live activation evidence:** authorized partner credentials and confirmed permitted use are present; the production shared gate is satisfied and real Centaur evidence is returned with truthful pagination/state reporting.
 
 ### Milestone 7 — Public workbench and result surfaces
 
 - Build landing page first, followed by Check, Runs, Policies, Sources and Integrate.
-- Landing Gate Sequence uses the real deterministic evaluator. Synthetic fixtures may be used only in the visibly labeled `SAMPLE DATA` mode; no canned verdict. The separate live path shows true unavailable/fallback until Centaur permission is confirmed; never mix fixtures with live evidence.
+- Landing Gate Sequence uses the real deterministic evaluator. Synthetic fixtures may be used only in the visibly labeled `SAMPLE DATA` mode; no canned verdict. The separate live path uses permitted Centaur evidence and shows true unavailable/fallback if a runtime gate later fails; never mix fixtures with live evidence.
 - Check preserves form input on retry; result/evidence/freshness appear together.
 - Runs uses list/detail and keeps filters/position on return. Anonymous history remains session-only; account history is owner-scoped and deletable.
 - Policies starts with guided creation and no default rule set; later edits use Rule Sheet.

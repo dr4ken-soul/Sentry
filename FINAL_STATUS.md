@@ -31,7 +31,7 @@ The final authentication flow:
 5. The persistent navigation displays `Account connected` and `Sign out` only while authenticated.
 6. Sign-out ends the provider session, revokes the active local session, clears the one-time exchange marker, and hides the sign-out control only after revocation succeeds.
 
-The final main commit was `6e75d1935a6cad402eb3eb00c256833e55f9cc10`.
+The authentication-state fix was verified in commit `6e75d1935a6cad402eb3eb00c256833e55f9cc10`; later `main` commits record the restored Vercel project and the verified live-provider configuration.
 
 ## Verification at finalization
 
@@ -42,6 +42,8 @@ The final main commit was `6e75d1935a6cad402eb3eb00c256833e55f9cc10`.
 - Production build passed
 - Production deployment reached `Ready`
 - Live `/api/auth/session` returned the expected unauthenticated state for an anonymous request
+- Live `/api/health` reports Supabase schema `ok`, Privy configured, Centaur live access enabled with no missing gates, and CoinGecko configured
+- The live Evidence Ledger returned 1,904 attributed references and truthfully reported `partial` because bounded pagination reached its cap
 - The client bundle contained the connected/sign-out UI and did not contain `PRIVY_APP_SECRET`
 
 ## Branches
@@ -65,6 +67,6 @@ SHA-256:
 - Production Privy account deletion is not yet proven against the external Privy user lifecycle.
 - The CoinGecko workflow does not yet implement the documented commercial scheduler, global registry maintenance, and credit alerting.
 - Formal WCAG 2.2 AA, qualified legal review, provider-level backup/retention verification, and dependency-advisory remediation remain outstanding.
-- Production legal routes currently render working-draft notices rather than the configured publication documents.
+- Formal qualified legal review remains advisable for the published notices.
 
-This archive preserves the work and its honest status. The local sandbox was removed after this final GitHub state was verified. The Vercel project was inadvertently deleted during cleanup and immediately recreated; the original `sentry-ten-gold.vercel.app` hostname, React Router preset, GitHub `main` connection and public deployment were restored. The deleted project’s secret bindings for Supabase, Privy, Centaur and CoinGecko cannot be read back from Vercel and must be re-added to the recreated project; the public sample-data product remains available.
+This archive preserves the work and its honest status. The local sandbox was removed after the final GitHub state was verified. The Vercel project was inadvertently deleted during cleanup and immediately recreated; the original `sentry-ten-gold.vercel.app` hostname, React Router preset, GitHub `main` connection and public deployment were restored. The operator subsequently restored the Supabase, Privy, Centaur and CoinGecko bindings. Production now verifies Supabase schema `ok`, Privy configured, Centaur live access enabled with no missing gates, CoinGecko configured, and a live Evidence Ledger returning attributed references with truthful partial pagination state.
