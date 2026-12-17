@@ -3,7 +3,7 @@ import tseslint from "typescript-eslint";
 import globals from "globals";
 
 export default tseslint.config(
-  { ignores: ["build/**", "node_modules/**", ".react-router/**", ".vercel/**", "public/**"] },
+  { ignores: ["build/**", "node_modules/**", "demo-video/**", ".react-router/**", ".vercel/**", "public/**"] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {
