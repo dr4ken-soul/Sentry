@@ -29,16 +29,16 @@ Browser (React Router application)
   └─ same-origin requests; never holds Centaur, Better Auth or Google client secrets
                │ HTTPS
                ▼
-Cloudflare Worker server routes
+Vercel React Router Node serverless routes
   ├─ Privy Google/email authentication + Better Auth fallback session flows
   ├─ public sample evaluation route (rate-limited; synthetic fixtures are explicitly sample-only)
   ├─ authenticated agent evaluation API (per-agent credential)
-  ├─ policy and run persistence in D1 (owner-authorized)
+  ├─ policy and run persistence in Supabase Postgres (owner-authorized)
   ├─ server-only CoinGecko Basic pair-candidate importer (selected; license-gated; no quote authority)
   ├─ server-only Centaur adapter (permission-gated, minimum scopes)
   └─ optional explanation adapter (disabled unless approved; not verdict authority)
                │
-               ├── D1: Sentry-native account/policy/run metadata and approved pair registry
+               ├── Supabase Postgres: Sentry-native account/policy/run metadata and approved pair registry
                ├── CoinGecko Basic API: pair candidates only after plan/use confirmation
                ├── Centaur Partner API: source data only after access/terms approval
                └── Optional paid-tier AI provider: explanatory text only
@@ -181,7 +181,7 @@ The `CoinGecko Basic` plan's 100k credits are not a promise that scanning every 
 - **Pagination/data quality:** each response page contains up to 100 tickers; read all pages required for the chosen asset/exchange scope. Record provider timestamp, `last_traded_at`, `last_fetch_at`, `is_stale`, `is_anomaly`, provider exchange identifier and returned base/target IDs. Stale/anomalous rows are not promoted as candidates. If a page/request fails, mark that refresh incomplete and keep the last complete curated registry; never replace it with a partial/empty result.
 - **Candidate import:** refresh only the curator-maintained asset/exchange universe on a schedule no longer than 20 hours, leaving room for delayed runs while meeting the terms' at-least-every-24-hour cache-refresh guidance. Store a short-lived import batch and create a review queue; delete/expire temporary provider rows within 24 hours. The reviewer approves/rejects each new canonical pair; only approved pair, source name/ID/link where allowed, observation time, review decision and reviewer audit metadata enter Sentry's own registry. Do not retain price, volume, order-book depth, logos, raw response bodies or other provider payload as a permanent dataset. Confirm in writing that normalized registry fields and long-term retention fit the selected license before enabling persistent imports. If a refresh fails, mark it incomplete, expire stale temporary rows, and keep the last complete approved registry unchanged.
 - **Budget:** use Basic's 100,000 monthly call credits and 300 req/min; one successful API request is generally one credit. Track actual credits from provider response/status and the Developer Portal, calculate expected cost before broad scans, and alert at 70%/90% of the monthly allowance. At 100 assets, one page each, a refresh every 20 hours is roughly 3,600 request credits/month; extra ticker pages add proportionally. This is an illustrative budget, not a cap guarantee. Do not crawl all assets/exchanges by default.
-- **Secrets/retries:** key is created in CoinGecko API settings only after use/terms are approved; store in a server-side Cloudflare secret, use header auth, never browser/URL/log. Use bounded concurrency below plan rate limit, exponential backoff for `429`/transient `5xx`, and surface quota/permission failure to the operator. No retries may silently fall back to synthetic or live evidence.
+- **Secrets/retries:** key is created in CoinGecko API settings only after use/terms are approved; store in a server-side Vercel environment secret (or a Worker secret in the portable deployment), use header auth, never browser/URL/log. Use bounded concurrency below plan rate limit, exponential backoff for `429`/transient `5xx`, and surface quota/permission failure to the operator. No retries may silently fall back to synthetic or live evidence.
 - **User-facing display:** show “Pair source: CoinGecko” attribution with a clickable link wherever CoinGecko-derived source data is presented. In the registry review surface, label candidates as external suggestions and show venue + source time. Keep the provider feed separate from Centaur evidence and sample fixtures.
 
 **Hackathon vs production:** the hackathon `SAMPLE DATA` path remains isolated and does not call CoinGecko; use a small Sentry-authored synthetic pair fixture only. This is a latency/approval boundary, not a decision to omit the live pair feed from the product plan. Before public live use, confirm the Basic commercial license covers this Sentry product and the persistent normalized registry; if not, request a CoinGecko Enterprise/custom agreement. No other provider is selected as an automatic fallback.
@@ -337,7 +337,7 @@ Exact column types, encryption, data minimization, backup/restore deletion behav
 |---|---|---|
 | Auth session | Privy signed cookie or Better Auth fallback session | Secure cookie/session per verified configuration |
 | Form input | Check route until submit | In memory/session only for anonymous use; do not persist silently |
-| Policy configuration | D1 server record; versioned | Until user deletes |
+| Policy configuration | Durable Postgres server record; versioned | Until user deletes |
 | Run verdict/checks | Server deterministic evaluation | Persist only when account-owned save behavior applies; until user deletes |
 | Centaur content | Centaur API | Fetch on demand; no source-text snapshot persistence |
 | Freshness/fallback | Server response tied to policy version and source observation | Store only permitted Sentry-native metadata |
