@@ -1,5 +1,7 @@
 # Sentry
 
+Final project status and known limitations: [`FINAL_STATUS.md`](./FINAL_STATUS.md).
+
 Source-backed advisory review gate for proposed crypto-spot trade intents. Sentry returns `ALLOW`, `HOLD`, or `BLOCK`; it never places orders or holds funds.
 
 ## Local commands
