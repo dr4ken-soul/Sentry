@@ -119,7 +119,7 @@ export default function Home() {
         <div className="panel decision-branch">
           <span className="eyebrow">Gate Sequence · SAMPLE DATA</span>
           <div className="gate">
-            {[["01", "Intent", "BTC/USD"], ["02", "Evidence", "Synthetic fixture"], ["03", "Policy", "Public demo policy"], ["04", "Verdict", sampleResult?.verdict ?? "Run check"]].map(([n, t, v], i) =>
+            {[["01", "Intent", "BTC/USD"], ["02", "Evidence", "Synthetic fixture"], ["03", "Policy", "Public sample policy"], ["04", "Verdict", sampleResult?.verdict ?? "Run check"]].map(([n, t, v], i) =>
               <div className="gate-row" key={n}>
                 <span className="index">{n}</span>
                 <strong>{t}</strong>
@@ -145,7 +145,7 @@ export default function Home() {
         {liveState.available ? <>
           <p>Live access, licence, terms, credentials, and enablement are confirmed on the server. This branch requests live evidence only and never substitutes sample evidence.</p>
           <div className="gate">
-            {[["01", "Intent", "BTC/USD"], ["02", "Evidence", "Live Centaur source"], ["03", "Policy", "Public demo policy"], ["04", "Verdict", liveResult?.verdict ?? "Run check"]].map(([n, t, v], i) =>
+            {[["01", "Intent", "BTC/USD"], ["02", "Evidence", "Live Centaur source"], ["03", "Policy", "Public live Centaur policy"], ["04", "Verdict", liveResult?.verdict ?? "Run check"]].map(([n, t, v], i) =>
               <div className="gate-row" key={n}>
                 <span className="index">{n}</span>
                 <strong>{t}</strong>
