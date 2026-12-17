@@ -59,7 +59,7 @@ Status: **PARTIAL — audited implementation fixes pass all local gates; product
 - **BLOCKED:** Cloudflare D1 production use requires `DB`, `D1_DATABASE_ID`, migration execution, and a Cloudflare account. D1-compatible repository boundaries are implemented, but the Vercel build remains the verified runtime.
 - **ENABLED:** Durable account persistence uses the operator's Supabase Postgres database and the schema is applied at boot. D1 remains a portable boundary for a future Workers deployment.
 - **BLOCKED:** CoinGecko importer requires written registry-use approval, a Pro key, and `COINGECKO_IMPORTER_ENABLED=true`.
-- **BLOCKED:** Production auth requires `BETTER_AUTH_SECRET`; credential issuance requires `AGENT_CREDENTIAL_PEPPER`.
+- **ENABLED:** Production auth, Privy Google/email sign-in, the signed session boundary and agent credential issuance are configured; secrets remain server-only.
 - **ENABLED:** Production privacy and terms publication is live with the operator's configured legal name, email address/contact, processors, transfer locations, effective date and governing law.
 - **BLOCKED:** Backup expiry/legal retention verification requires provider and legal review.
 - **NOT DONE:** Formal WCAG 2.2 AA audit and complete external browser/device matrix were not performed in this pass.

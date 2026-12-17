@@ -53,7 +53,7 @@ The product boundary is advisory: a proposed trade is evaluated, not executed. D
 ### Milestone 1 — Project foundation
 
 - Create the project only after explicit build request.
-- Initialize React Router framework mode with the currently compatible Cloudflare Vite plugin and Worker config.
+- Initialize React Router framework mode with the currently compatible Vercel preset for the shipped runtime; retain Cloudflare Workers/D1 only as a separately verified portability target.
 - Keep dev server configuration from exposing `.env`, `.dev.vars`, source files or credentials. Ignore local secret files in version control.
 - Establish CSS variables from the `Clearance` token table in `FRONTEND_SPEC.md`; implement responsive shell and Gate Rail before page-specific embellishment.
 - Add local-only config examples without real credentials. Do not connect Cloudflare or deploy at this milestone.
@@ -70,15 +70,15 @@ The product boundary is advisory: a proposed trade is evaluated, not executed. D
 
 **Exit evidence:** successful sign-in/out in authorized test environment; callback rejects unsafe redirects; unauthenticated users can still use sample demo; secrets absent from client build and logs.
 
-### Milestone 3 — D1 schema and owner-scoped persistence
+### Milestone 3 — Durable schema and owner-scoped persistence
 
-- Create migrations for Better Auth schema and Sentry-owned policies, runs and agent metadata after the verified adapter requirements are known.
+- Create Postgres migrations for the Better Auth schema and Sentry-owned policies, runs and agent metadata after the verified adapter requirements are known; retain D1-compatible SQL and repository boundaries where practical.
 - Store versioned policy configuration and deterministic result metadata. Do not persist Centaur text/attachments as durable evidence.
 - Store only a verifier/hash for agent credentials; reveal plaintext once at creation; support revocation.
 - Implement owner-scoped queries and deletion. Confirm deletion affects linked run/policy/credential records as designed.
 - Anonymous assessment remains ephemeral and never appears in durable account history unless the user explicitly saves after onboarding.
 
-**Exit evidence:** migration forward/backward strategy documented; cross-account access tests reject; user deletion clears required records; no source snapshots stored.
+**Exit evidence:** production schema applies idempotently at boot; cross-account access tests reject; user deletion clears required records; no source snapshots stored. The shipped deployment uses Supabase Postgres; D1 remains an optional portability boundary.
 
 ### Milestone 4 — Deterministic evaluator and freshness policy
 

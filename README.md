@@ -32,4 +32,4 @@ The production server build uses React Router framework mode and the official `@
 | Privacy notice and terms | **Published** — operator identity, contact, processors, transfer locations, effective date and governing law are configured; `/privacy` and `/terms` are live |
 | Optional AI explanation | **Off** — enabled only when `AI_PROVIDER`/`AI_API_KEY` are set; it never affects the deterministic verdict |
 
-The remaining items need operator-supplied credentials or approvals, not further implementation. Production authentication uses Privy for Google and email; the server verifies the Privy access token before issuing Sentry's signed session cookie.
+Production authentication uses Privy for Google and email; the server verifies the Privy access token before issuing Sentry's signed session cookie. The core sample and live Centaur workflows are deployed. Remaining items are documented in `FINAL_STATUS.md` and the audit files, including optional provider activation and external compliance work.
