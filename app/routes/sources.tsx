@@ -176,12 +176,14 @@ export default function Sources() {
       </div>
     ) : null}
     <div className="row-list">
-      {references.map((reference, index) => <div className="row-item" key={reference.sourceId ?? `${reference.sourceType}-${index}`}>
-        <button type="button" className="btn secondary" onClick={() => reference.sourceId && selectSource(reference.sourceId)}>
+      {references.map((reference, index) => <div className="source-row" key={reference.sourceId ?? `${reference.sourceType}-${index}`}>
+        <button type="button" className="btn secondary source-row-action" onClick={() => reference.sourceId && selectSource(reference.sourceId)}>
           <span className="mono">{reference.sourceType} · {reference.sourceId ?? "—"}</span>
         </button>
-        <span>{reference.attribution ?? "—"}</span>
-        <span className="mono">{reference.sourceAt ?? "—"}</span>
+        <div className="source-row-meta">
+          <span>{reference.attribution ?? "—"}</span>
+          <span className="mono">{reference.sourceAt ?? "—"}</span>
+        </div>
       </div>)}
     </div>
     {!references.length && <p>No permitted source references are currently available. No stale source text is shown.</p>}

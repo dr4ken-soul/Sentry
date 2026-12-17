@@ -350,13 +350,15 @@ export function PoliciesView({ initialBuilderStep }: { initialBuilderStep?: numb
         <h2>Saved policy Rule Sheets</h2>
         {error && <div className="notice error" role="alert">{error}</div>}
         <div className="row-list">
-          {policies.map(p => <div className="row-item" key={p.id}>
-            <span>{p.policy.name} · v{p.policy.version} · fallback {p.policy.evidenceFallback}</span>
-            <button className="btn secondary" onClick={() => edit(p)}>Edit</button>
-            <button className="btn secondary" onClick={() => del(p.id)}>Delete</button>
+          {policies.map(p => <div className="saved-policy-card" key={p.id}>
+            <strong>{p.policy.name} · v{p.policy.version} · fallback {p.policy.evidenceFallback}</strong>
             <ul className="rule-summary">
               {RULE_IDS.map(id => <li key={id}><span className="mono">{id}</span> — {describeRule(id, p.policy.rules[id] ?? { enabled: false })}</li>)}
             </ul>
+            <div className="action-row">
+              <button className="btn secondary" onClick={() => edit(p)}>Edit</button>
+              <button className="btn secondary" onClick={() => del(p.id)}>Delete</button>
+            </div>
           </div>)}
         </div>
         {!policies.length && !error && <p>No saved policies.</p>}

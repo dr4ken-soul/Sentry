@@ -307,3 +307,27 @@ pre { margin:0 }
 .result-column { display:grid; align-content:start; gap:var(--space-5) }
 .field > p,.form-stack > p,.workflow-step > p { margin:0 }
 .workbench > .panel { align-self:start }
+
+/* Remaining responsive structures identified by the independent UI audit. */
+.workbench-single { grid-template-columns:minmax(0,1fr) }
+.table-scroll { max-width:100%; overflow-x:auto }
+.evidence-stack { display:grid; gap:var(--space-5) }
+.saved-policy-card { display:grid; gap:var(--space-3); padding:var(--space-4); border-bottom:1px solid var(--border) }
+.saved-policy-card .rule-summary { margin:0 }
+.run-row { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:var(--space-3); padding:var(--space-4); border-bottom:1px solid var(--border) }
+.run-row-summary { min-width:0; overflow-wrap:anywhere; text-decoration:none; font-weight:600 }
+.source-row { display:grid; grid-template-columns:minmax(0,1fr) minmax(180px,.65fr); align-items:center; gap:var(--space-4); padding:var(--space-4); border-bottom:1px solid var(--border) }
+.source-row-action { justify-self:start; max-width:100%; overflow-wrap:anywhere }
+.source-row-meta { display:grid; gap:var(--space-2); color:var(--text-secondary); min-width:0; overflow-wrap:anywhere }
+.gate > li { display:grid; grid-template-columns:minmax(100px,.4fr) 1fr; gap:var(--space-4); align-items:center; min-height:48px; padding:var(--space-3) 0; border-bottom:1px solid var(--border) }
+.gate > li:last-child { border-bottom:0 }
+.gate > li span { color:var(--text-secondary) }
+@media (max-width:767px) {
+  .run-row,.source-row { grid-template-columns:1fr }
+  .run-row .action-row,.source-row-action { width:100% }
+  .run-row .action-row .btn { flex:1 1 auto }
+  .gate > li { grid-template-columns:1fr; gap:var(--space-2) }
+}
+/* Long code examples scroll inside their block and never widen the page grid. */
+.shell,main,.route-content,.container,.workbench,.panel,.workflow-step { min-width:0 }
+pre { width:100%; max-width:100%; min-width:0; overflow-x:auto; white-space:pre }

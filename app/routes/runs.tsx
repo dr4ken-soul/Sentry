@@ -173,12 +173,14 @@ export default function Runs() {
     </div>
     <button className="btn secondary" onClick={load}>Refresh</button>
     <div className="row-list">
-      {visible.map(r => <div className="row-item" key={r.id}>
-        <Link className="btn secondary" to={`/runs/${encodeURIComponent(r.id)}${listSearch ? `${listSearch}&list=${encodeURIComponent(listSearch.replace(/^\?/, ""))}` : ""}`}>
+      {visible.map(r => <div className="run-row" key={r.id}>
+        <Link className="run-row-summary" to={`/runs/${encodeURIComponent(r.id)}${listSearch ? `${listSearch}&list=${encodeURIComponent(listSearch.replace(/^\?/, ""))}` : ""}`}>
           <span className="mono">{r.createdAt} · {r.result.verdict} · {r.intent?.Symbol ?? "—"}</span>
         </Link>
-        <button className="btn secondary" onClick={() => openRun(r.id)}>Open</button>
-        <button className="btn secondary" onClick={() => del(r.id)}>Delete</button>
+        <div className="action-row">
+          <button className="btn secondary" onClick={() => openRun(r.id)}>Open</button>
+          <button className="btn secondary" onClick={() => del(r.id)}>Delete</button>
+        </div>
       </div>)}
     </div>
     {!visible.length && !error && <p>No matching runs.</p>}

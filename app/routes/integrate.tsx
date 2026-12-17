@@ -109,7 +109,7 @@ export default function Integrate() {
 
   return <div className="container">
     <div className="page-head"><span className="tag">PROTOCOL BENCH</span><h1>Connect an agent</h1><p>Issue a per-agent credential, review the real request shape, and run a non-executing assessment test.</p></div>
-    <div className="workbench">
+    <div className="workbench workbench-single">
       <section className="panel">
         <div className="workflow-step">
         <h2>1 · Explain the advisory boundary</h2>

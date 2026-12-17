@@ -28,7 +28,7 @@ export function RunEvidence({ result, runId, pair }: { result: RunResult; runId?
       ? "Explanation not requested"
       : "Explanation unavailable";
 
-  return <>
+  return <div className="evidence-stack">
     <section className="panel">
       <h3>Evidence</h3>
       {evidence.length ? evidence.map((item, index) => <div key={`${item.sourceId ?? "source"}-${index}`}>
@@ -67,5 +67,5 @@ export function RunEvidence({ result, runId, pair }: { result: RunResult; runId?
       <h3>Explanation</h3>
       <p>{explanation}</p>
     </section>
-  </>;
+  </div>;
 }

@@ -23,4 +23,27 @@ describe("audited UI contracts", () => {
     expect(source).toContain("gate-trace");
     expect(source).toContain("matchMedia");
   });
+
+  it("uses full-width, responsive structures for Integrate, run detail, evidence stacks and data rows", async () => {
+    const integrate = await readFile("app/routes/integrate.tsx", "utf8");
+    expect(integrate).toContain("workbench-single");
+
+    const runDetail = await readFile("app/routes/runs.$runId.tsx", "utf8");
+    expect(runDetail).toContain('className="container"');
+    expect(runDetail).toContain('className="page-head"');
+    expect(runDetail).toContain('className="table-scroll"');
+
+    const evidence = await readFile("app/components/RunEvidence.tsx", "utf8");
+    expect(evidence).toContain('className="evidence-stack"');
+
+    const policies = await readFile("app/routes/policies.tsx", "utf8");
+    expect(policies).toContain('className="saved-policy-card"');
+
+    const runs = await readFile("app/routes/runs.tsx", "utf8");
+    expect(runs).toContain('className="run-row"');
+
+    const sources = await readFile("app/routes/sources.tsx", "utf8");
+    expect(sources).toContain('className="source-row"');
+  });
+
 });

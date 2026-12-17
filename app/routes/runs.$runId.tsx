@@ -74,7 +74,7 @@ export function RunDetailView({ run, listSearch }: { run: RunDetailModel; listSe
       <p>Verdict <span className="mono">{run.result.verdict}</span></p>
 
       {run.result.checks?.length ? (
-        <table className="checks">
+        <div className="table-scroll"><table className="checks">
           <thead><tr><th>Rule</th><th>Outcome</th><th>Reason</th></tr></thead>
           <tbody>
             {run.result.checks.map(check => (
@@ -85,7 +85,7 @@ export function RunDetailView({ run, listSearch }: { run: RunDetailModel; listSe
               </tr>
             ))}
           </tbody>
-        </table>
+        </table></div>
       ) : <p>No check outcomes were retained with this run.</p>}
 
       {run.result.evidence || run.result.pairRegistry || run.result.explanation || run.result.freshness
@@ -113,5 +113,12 @@ export async function loader({ params, request }: Route.LoaderArgs) {
 
 export default function RunDetail() {
   const { run, listSearch } = useLoaderData<typeof loader>();
-  return <RunDetailView run={run as RunDetailModel} listSearch={listSearch} />;
+  return <div className="container">
+    <div className="page-head">
+      <span className="tag">RUN DETAIL</span>
+      <h1>Saved run</h1>
+      <p>Inspect the retained decision, rule outcomes, evidence and provenance for this run.</p>
+    </div>
+    <RunDetailView run={run as RunDetailModel} listSearch={listSearch} />
+  </div>;
 }
