@@ -28,7 +28,7 @@
 - **Audience:** Agent builders and operators. A judge is the first-time evaluator, not a separate primary persona.
 - **Information rhythm:** Proposed intent → gate outcome → Centaur evidence → policy checks → explanation and next step.
 - **Spatial logic:** The intent moves through a clear decision point; its evidence remains attached to that decision.
-- **Typography character:** Readable product prose with compact, tabular treatment for timestamps, identifiers and data.
+- **Typography character:** Readable product prose with compact, tabular treatment for timestamps, identifiers and data. Do not use em dashes in UI copy; use full sentences, colons, or the documented `·` separator for data metadata.
 - **Material/image direction:** Light, calm surface; the selected low-contrast fabric image is landing-only atmosphere behind technical linework. Real data and the live decision branch are product proof.
 - **Interaction signature:** Submit a sample or paper-mode intent, inspect the outcome, then open source evidence behind the assessment.
 - **Motion character:** Brief, interruptible state feedback; reading and controls remain still. Gate Trace occurs only after a completed decision.

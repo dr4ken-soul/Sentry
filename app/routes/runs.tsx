@@ -175,7 +175,7 @@ export default function Runs() {
     <div className="row-list">
       {visible.map(r => <div className="run-row" key={r.id}>
         <Link className="run-row-summary" to={`/runs/${encodeURIComponent(r.id)}${listSearch ? `${listSearch}&list=${encodeURIComponent(listSearch.replace(/^\?/, ""))}` : ""}`}>
-          <span className="mono">{r.createdAt} · {r.result.verdict} · {r.intent?.Symbol ?? "—"}</span>
+          <span className="mono">{r.createdAt} · {r.result.verdict} · {r.intent?.Symbol ?? "Not set"}</span>
         </Link>
         <div className="action-row">
           <button className="btn secondary" onClick={() => openRun(r.id)}>Open</button>
@@ -192,7 +192,7 @@ export default function Runs() {
     <h2>Run detail</h2>
     {selected ? <>
       <p className="mono">{selected.id}</p>
-      <p>Policy version: {selected.policyVersion ?? "—"} · fallback: {selected.fallbackApplied ?? selected.result.freshness?.fallbackApplied ?? "none"}</p>
+      <p>Policy version: {selected.policyVersion ?? "Not set"} · fallback: {selected.fallbackApplied ?? selected.result.freshness?.fallbackApplied ?? "none"}</p>
       <div className="row-list">{selected.result.checks?.map(c => <div className="row-item" key={c.checkId}><span>{c.checkId}</span><strong>{c.outcome}</strong></div>)}</div>
       {selected.result.evidence || selected.result.pairRegistry || selected.result.explanation || selected.result.freshness
         ? <RunEvidence result={selected.result} />

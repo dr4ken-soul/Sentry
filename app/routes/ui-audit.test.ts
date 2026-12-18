@@ -46,4 +46,24 @@ describe("audited UI contracts", () => {
     expect(sources).toContain('className="source-row"');
   });
 
+
+  it("uses plain user-facing punctuation and never an em dash", async () => {
+    const files = ["app/routes/sources-view.ts", "app/routes/sources.tsx", "app/routes/integrate.tsx", "app/routes/policies.tsx", "app/routes/runs.tsx"];
+    const emDash = String.fromCharCode(0x2014);
+    for (const file of files) {
+      const code = await readFile(file, "utf8");
+      expect(code).not.toContain(emDash);
+    }
+  });
+
+  it("shows one evidence scope control and keeps footer navigation focused", async () => {
+    const sources = await readFile("app/routes/sources.tsx", "utf8");
+    expect(sources.match(/Evidence scope/g)).toHaveLength(1);
+    expect(sources).not.toContain("<li>Evidence scope:");
+
+    const shell = await readFile("app/components/AppShell.tsx", "utf8");
+    const footer = shell.slice(shell.indexOf("<footer"));
+    expect(footer).not.toContain("Try the demo");
+  });
+
 });

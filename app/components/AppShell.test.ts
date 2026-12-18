@@ -44,4 +44,14 @@ describe("AppShell navigation and accessibility", () => {
     expect(footer).toContain("Sentry provides informational, advisory assessments only.");
     expect(footer.replace(/\s+/g, " ")).toContain("The calling agent/operator independently decides whether to act and remains responsible for its decisions.");
   });
+
+  it("separates the sidebar account controls and omits the redundant footer CTA", () => {
+    expect(source).toContain("<AccountStatus />");
+    const footer = source.slice(source.indexOf("<footer"));
+    expect(footer).not.toContain("Try the demo");
+    const css = readFileSync(new URL("../styles/app.css", import.meta.url), "utf8");
+    expect(css).toMatch(/\.account-status-group\s*\{[^}]*display:grid/);
+    expect(css).toMatch(/\.account-status-group\s*\{[^}]*gap:12px/);
+  });
+
 });

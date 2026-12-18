@@ -22,13 +22,13 @@ const RULE_EXPLANATIONS: Record<RuleId, string> = {
 function describeRule(id: RuleId, rule: Rule): string {
   if (!rule.enabled) return "disabled";
   switch (id) {
-    case "PAIR_ALLOWLIST": return `pairs: ${(rule.allowedPairs ?? []).join(", ") || "—"}`;
-    case "SIDE_ALLOWLIST": return `sides: ${(rule.allowedSides ?? []).map(s => s === "1" ? "Buy" : "Sell").join(", ") || "—"}`;
-    case "ORDER_TYPE_ALLOWLIST": return `order types: ${(rule.allowedOrderTypes ?? []).map(o => o === "1" ? "Market" : "Limit").join(", ") || "—"}`;
-    case "MAX_BASE_QTY": return `max base qty: ${rule.maxBaseQty ?? "—"}`;
-    case "MAX_LIMIT_NOTIONAL": return `max limit notional: ${rule.maxLimitNotional ?? "—"}`;
+    case "PAIR_ALLOWLIST": return `pairs: ${(rule.allowedPairs ?? []).join(", ") || "Not set"}`;
+    case "SIDE_ALLOWLIST": return `sides: ${(rule.allowedSides ?? []).map(s => s === "1" ? "Buy" : "Sell").join(", ") || "Not set"}`;
+    case "ORDER_TYPE_ALLOWLIST": return `order types: ${(rule.allowedOrderTypes ?? []).map(o => o === "1" ? "Market" : "Limit").join(", ") || "Not set"}`;
+    case "MAX_BASE_QTY": return `max base qty: ${rule.maxBaseQty ?? "Not set"}`;
+    case "MAX_LIMIT_NOTIONAL": return `max limit notional: ${rule.maxLimitNotional ?? "Not set"}`;
     case "CENTAUR_EVIDENCE_REQUIRED": return "evidence required";
-    case "CENTAUR_EVIDENCE_MAX_AGE": return `max evidence age: ${rule.maxAgeSeconds ?? "—"}s`;
+    case "CENTAUR_EVIDENCE_MAX_AGE": return `max evidence age: ${rule.maxAgeSeconds ?? "Not set"}s`;
   }
 }
 
@@ -270,7 +270,7 @@ export function PoliciesView({ initialBuilderStep }: { initialBuilderStep?: numb
               const rule = { id };
               return <div className="row-item" key={rule.id}>
                 <button type="button" className="btn secondary" aria-current={selectedRule === rule.id ? "true" : undefined} onClick={() => setSelectedRule(rule.id)}>
-                  <span className="mono">{rule.id}</span> — {describeRule(rule.id, currentRules[rule.id])}
+                  <span className="mono">{rule.id}</span>: {describeRule(rule.id, currentRules[rule.id])}
                 </button>
               </div>;
             })}
@@ -325,7 +325,7 @@ export function PoliciesView({ initialBuilderStep }: { initialBuilderStep?: numb
               <p>Missing or stale evidence: <span className="mono">{fallback}</span></p>
               <ul className="rule-summary">
                 {RULE_IDS.filter(id => currentRules[id]?.enabled).map(id => (
-                  <li key={id}><span className="mono">{id}</span> — {describeRule(id, currentRules[id])}</li>
+                  <li key={id}><span className="mono">{id}</span>: {describeRule(id, currentRules[id])}</li>
                 ))}
               </ul>
               {!RULE_IDS.some(id => currentRules[id]?.enabled) && <p>No rule is enabled. The policy will hold every unresolved check.</p>}
@@ -353,7 +353,7 @@ export function PoliciesView({ initialBuilderStep }: { initialBuilderStep?: numb
           {policies.map(p => <div className="saved-policy-card" key={p.id}>
             <strong>{p.policy.name} · v{p.policy.version} · fallback {p.policy.evidenceFallback}</strong>
             <ul className="rule-summary">
-              {RULE_IDS.map(id => <li key={id}><span className="mono">{id}</span> — {describeRule(id, p.policy.rules[id] ?? { enabled: false })}</li>)}
+              {RULE_IDS.map(id => <li key={id}><span className="mono">{id}</span>: {describeRule(id, p.policy.rules[id] ?? { enabled: false })}</li>)}
             </ul>
             <div className="action-row">
               <button className="btn secondary" onClick={() => edit(p)}>Edit</button>

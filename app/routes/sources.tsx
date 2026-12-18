@@ -60,7 +60,7 @@ export async function loader({ request }: Route.LoaderArgs) {
   if (!liveEnabled) {
     return {
       state: "unavailable" as LiveState,
-      label: `Live evidence is unavailable — ${liveAccess.missing.join(", ")} missing`,
+      label: `Live evidence is unavailable. Missing: ${liveAccess.missing.join(", ")}`,
       observedAt: undefined,
       references: [] as SourceReference[],
       selectedContent: undefined,
@@ -162,10 +162,9 @@ export default function Sources() {
     <ul className="rule-summary">
       <li>State: <span className="mono">{state}</span></li>
       <li>Attributed references: {references.length}</li>
-      <li>Last observation: {observedAt ? <span className="mono">{observedAt}</span> : "—"}</li>
+      <li>Last observation: {observedAt ? <span className="mono">{observedAt}</span> : "Not set"}</li>
       <li>Live mode: {liveModeEnabled ? "enabled" : "disabled"}</li>
       <li>Live access: {liveEnabled ? "available" : "unavailable"}</li>
-      <li>Evidence scope: <span className="mono">{scope?.pair ?? "—"}</span></li>
     </ul>
     {scopePairs?.length ? (
       <div className="field">
@@ -178,11 +177,11 @@ export default function Sources() {
     <div className="row-list">
       {references.map((reference, index) => <div className="source-row" key={reference.sourceId ?? `${reference.sourceType}-${index}`}>
         <button type="button" className="btn secondary source-row-action" onClick={() => reference.sourceId && selectSource(reference.sourceId)}>
-          <span className="mono">{reference.sourceType} · {reference.sourceId ?? "—"}</span>
+          <span className="mono">{reference.sourceType} · {reference.sourceId ?? "Not set"}</span>
         </button>
         <div className="source-row-meta">
-          <span>{reference.attribution ?? "—"}</span>
-          <span className="mono">{reference.sourceAt ?? "—"}</span>
+          <span>{reference.attribution ?? "Not set"}</span>
+          <span className="mono">{reference.sourceAt ?? "Not set"}</span>
         </div>
       </div>)}
     </div>
@@ -194,8 +193,8 @@ export default function Sources() {
     <h2>Source detail</h2>
     {selected ? <>
       <p className="mono">{selected.sourceId}</p>
-      <p>Attribution: {selected.attribution ?? "—"}</p>
-      <p>Source time: <span className="mono">{selected.sourceAt ?? "—"}</span></p>
+      <p>Attribution: {selected.attribution ?? "Not set"}</p>
+      <p>Source time: <span className="mono">{selected.sourceAt ?? "Not set"}</span></p>
       {selectedContent ? <p>{selectedContent}</p> : <p role="status">Source content is unavailable, removed, or not permitted. The attribution and original link remain visible.</p>}
       {selected.url && <p><a href={selected.url} rel="noreferrer" target="_blank">Original source</a></p>}
       {originatingRun && <p><a href={originatingRunKind === "saved"
@@ -220,8 +219,8 @@ export default function Sources() {
         <ul className="rule-summary">
           <li>Pair-registry version: <span className="mono">{registry.version}</span></li>
           <li>Review status: <span className="mono">{registry.reviewStatus}</span></li>
-          <li>Reviewed at: <span className="mono">{registry.reviewedAt ?? "—"}</span></li>
-          <li>Approved pairs: <span className="mono">{(scopePairs ?? []).join(", ") || "—"}</span></li>
+          <li>Reviewed at: <span className="mono">{registry.reviewedAt ?? "Not set"}</span></li>
+          <li>Approved pairs: <span className="mono">{(scopePairs ?? []).join(", ") || "Not set"}</span></li>
         </ul>
       </section>
       <section className="panel">

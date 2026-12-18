@@ -5,11 +5,11 @@
  * all resolve access through this module, so they can never disagree about
  * whether live evidence may be used. A live assessment requires:
  *
- *  - `CENTAUR_API_KEY`                  — the partner credential
- *  - `CENTAUR_LIVE_ENABLED=true`        — the operator enabled live mode
- *  - `CENTAUR_ACCESS_TERMS_CONFIRMED=true` — the operator asserts that the
+ *  - `CENTAUR_API_KEY`: the partner credential
+ *  - `CENTAUR_LIVE_ENABLED=true`       : the operator enabled live mode
+ *  - `CENTAUR_ACCESS_TERMS_CONFIRMED=true`: the operator asserts that the
  *    Centaur partner access, licence and terms permit this use
- *  - the operator's legal identity       — `OPERATOR_LEGAL_NAME`,
+ *  - the operator's legal identity: `OPERATOR_LEGAL_NAME`,
  *    `PRIVACY_CONTACT_EMAIL` and `OPERATOR_LEGAL_ADDRESS`
  *
  * The application never asserts those facts on the operator's behalf: it

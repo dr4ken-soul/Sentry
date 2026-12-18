@@ -331,3 +331,16 @@ pre { margin:0 }
 /* Long code examples scroll inside their block and never widen the page grid. */
 .shell,main,.route-content,.container,.workbench,.panel,.workflow-step { min-width:0 }
 pre { width:100%; max-width:100%; min-width:0; overflow-x:auto; white-space:pre }
+
+/* Sidebar account controls remain a compact, vertically grouped block. */
+.account-status-group { gap:12px }
+@media (min-width:1024px) {
+  .account-status-group { display:grid; width:100%; margin-top:auto; padding-top:24px; border-top:1px solid var(--border) }
+  .account-signout { justify-self:start }
+}
+@media (max-width:1023px) {
+  .account-status-group { margin-left:auto; display:flex; align-items:center; gap:10px }
+}
+@media (max-width:767px) {
+  .account-status-group { width:100%; margin-left:0; justify-content:space-between }
+}

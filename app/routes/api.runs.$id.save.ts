@@ -1,5 +1,5 @@
 /**
- * `POST /api/runs/:id/save` — promotes a server-owned pending run to a saved
+ * `POST /api/runs/:id/save` promotes a server-owned pending run to a saved
  * run for the authenticated owner.
  *
  * The action itself lives in `api.explain.ts` alongside the independent

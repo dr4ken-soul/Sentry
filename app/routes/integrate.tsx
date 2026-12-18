@@ -82,7 +82,7 @@ export default function Integrate() {
       return;
     }
     if (!policyId) {
-      setTestResult("Create or select a policy first — the agent endpoint evaluates against an owned policy. Create a policy from the Policies page or use the create-agent step on this page.");
+      setTestResult("Create or select a policy first. The agent endpoint evaluates against an owned policy. Create a policy from the Policies page or use the create-agent step on this page.");
       return;
     }
     setTesting(true);
@@ -95,7 +95,7 @@ export default function Integrate() {
       const data = await response.json().catch(() => ({}));
       if (response.ok) {
         setTestResult(`Assessment complete: ${data.verdict}`);
-        setTestDetail((data.checks ?? []).map((c: { checkId: string; outcome: string; reason: string }) => `${c.checkId} — ${c.outcome}`));
+        setTestDetail((data.checks ?? []).map((c: { checkId: string; outcome: string; reason: string }) => `${c.checkId}: ${c.outcome}`));
       } else {
         setTestResult(data.error || `Test failed (${response.status})`);
         if (data.reason) setTestDetail([String(data.reason)]);
@@ -174,7 +174,7 @@ export default function Integrate() {
         <div className="field">
           <label htmlFor="test-policy">Policy used by the test</label>
           <select id="test-policy" value={policyId} onChange={e => setPolicyId(e.target.value)}>
-            {!policies.length && <option value="">No saved policies — create one first</option>}
+            {!policies.length && <option value="">No saved policies. Create one first</option>}
             {policies.map(p => <option key={p.id} value={p.id}>{p.policy.name} · v{p.policy.version}</option>)}
           </select>
         </div>

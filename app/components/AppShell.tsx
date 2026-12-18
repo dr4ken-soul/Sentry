@@ -85,9 +85,6 @@ export function AppShell() {
             ))}
           </nav>
           <LegalLinks />
-          <Link to="/check" className="btn secondary">
-            Try the demo
-          </Link>
         </div>
         <p className="footer-disclosure">
           Sentry provides informational, advisory assessments only. It is not
