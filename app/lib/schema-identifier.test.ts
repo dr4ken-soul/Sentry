@@ -28,6 +28,7 @@ describe("authoritative FIX schema identifier", () => {
     expect(sampleIntent.schema).toBe(APPROVED_FIX_SCHEMA_ID);
     expect(agentRequestSchema.parse({
       mode: "agent",
+      requestId: "request-1",
       policyId: "policy-1",
       intent: { ...baseIntent, schema: APPROVED_FIX_SCHEMA_ID },
     }).intent.schema).toBe(APPROVED_FIX_SCHEMA_ID);

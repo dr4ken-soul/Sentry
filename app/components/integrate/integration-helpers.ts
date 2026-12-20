@@ -4,9 +4,10 @@ import { agentRequestSchema, agentResponseSchema } from "../../lib/agent-contrac
 import type { AgentRequestBody } from "../../lib/agent-contract";
 import { APPROVED_FIX_SCHEMA_ID } from "../../lib/schema-identifier";
 
-export function buildAgentRequestBody(policyId: string): AgentRequestBody {
+export function buildAgentRequestBody(policyId: string, requestId: string): AgentRequestBody {
   return agentRequestSchema.parse({
     mode: "agent",
+    requestId,
     policyId,
     intent: {
       schema: APPROVED_FIX_SCHEMA_ID,
@@ -23,8 +24,8 @@ export function buildAgentRequestBody(policyId: string): AgentRequestBody {
   });
 }
 
-export function buildIntegrationExample(policyId = "<YOUR_POLICY_ID>"): string {
-  const body = buildAgentRequestBody(policyId);
+export function buildIntegrationExample(policyId = "<YOUR_POLICY_ID>", requestId = "<REQUEST_ID>"): string {
+  const body = buildAgentRequestBody(policyId, requestId);
   return [
     `curl <SENTRY_DEPLOYMENT_ORIGIN>/api/v1/evaluate \\`,
     `  -H "Authorization: Bearer <AGENT...IAL>" \\`,

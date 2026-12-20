@@ -90,7 +90,7 @@ export default function Integrate() {
       const response = await fetch("/api/v1/evaluate", {
         method: "POST",
         headers: { authorization: "Bearer " + credential, "content-type": "application/json" },
-        body: JSON.stringify(buildAgentRequestBody(policyId)),
+        body: JSON.stringify(buildAgentRequestBody(policyId, crypto.randomUUID())),
       });
       const data = await response.json().catch(() => ({}));
       if (response.ok) {

@@ -10,6 +10,7 @@ import { intentSchema } from "./validation";
  */
 export const agentRequestSchema = z.object({
   mode: z.literal("agent"),
+  requestId: z.string().min(1).max(128),
   policyId: z.string().min(1),
   intent: intentSchema,
 }).strict();

@@ -5,7 +5,7 @@ import { buildAgentRequestBody, buildIntegrationExample, copyCredential } from "
 
 describe("Integrate protocol bench", () => {
   it("builds the request example from the accepted agent request schema with inert data", () => {
-    const body = buildAgentRequestBody("<YOUR_POLICY_ID>");
+    const body = buildAgentRequestBody("<YOUR_POLICY_ID>", "request-1");
 
     expect(body.mode).toBe("agent");
     expect(body.policyId).toBe("<YOUR_POLICY_ID>");

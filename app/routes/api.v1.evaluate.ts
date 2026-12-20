@@ -25,7 +25,7 @@ export async function action({ request }: Route.ActionArgs) {
   try {
     const rawBody = await readJsonBody(request);
     const requestId = typeof rawBody === "object" && rawBody !== null && "requestId" in rawBody ? String((rawBody as { requestId?: unknown }).requestId ?? "") : "";
-    const schemaBody = typeof rawBody === "object" && rawBody !== null ? Object.fromEntries(Object.entries(rawBody).filter(([key]) => key !== "requestId")) : rawBody;
+    const schemaBody = rawBody;
     const parsed = agentRequestSchema.safeParse(schemaBody);
     if (!parsed.success || !requestId) return Response.json({ error: "Agent requests require mode=agent, requestId, policyId and a valid intent" }, { status: 400 });
     const body = parsed.data;
